@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: dukaango-api
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm --workspace=server start
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: API_PREFIX
+        value: /api/v1
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: https://dukaango.in,http://localhost:5173,http://localhost:5174,http://localhost:5175
