@@ -39,13 +39,15 @@ jobs:
         working-directory: ${{ matrix.app.dir }}
         env:
           EXPO_NO_TELEMETRY: '1'
-        run: npx expo prebuild --platform android --no-install
+        run: |
+          npx expo prebuild --platform android --no-install
+          echo "android.kotlinVersion=1.9.25" >> android/gradle.properties
 
       - name: Build Android APK
         working-directory: ${{ matrix.app.dir }}/android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug --no-daemon -Pandroid.kotlinVersion=1.9.25
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
