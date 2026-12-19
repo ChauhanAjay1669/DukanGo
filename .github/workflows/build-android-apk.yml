@@ -40,9 +40,9 @@ jobs:
         env:
           EXPO_NO_TELEMETRY: '1'
         run: |
+          sed -i 's/kotlin = "1.9.24"/kotlin = "1.9.25"/g' ../../node_modules/react-native/gradle/libs.versions.toml
           npx expo prebuild --platform android --no-install
           sed -i 's/1.9.24/1.9.25/g' android/build.gradle
-          printf '\next.kotlinVersion = "1.9.25"\n' | cat - android/build.gradle > android/build.gradle.tmp && mv android/build.gradle.tmp android/build.gradle
           echo "android.kotlinVersion=1.9.25" >> android/gradle.properties
 
       - name: Build Android APK
