@@ -4,8 +4,14 @@
     "slug": "dukaango-customer",
     "version": "1.0.0",
     "orientation": "portrait",
+    "userInterfaceStyle": "light",
     "android": {
-      "package": "com.dukaango.customer"
+      "package": "com.dukaango.customer",
+      "versionCode": 1,
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
     }
   }
 }
