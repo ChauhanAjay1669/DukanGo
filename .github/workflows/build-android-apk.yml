@@ -49,16 +49,18 @@ jobs:
           sed -i 's/1.9.24/1.9.25/g' android/build.gradle
           echo "android.kotlinVersion=1.9.25" >> android/gradle.properties
 
-      - name: Build Android APK
+      - name: Build standalone Android APK
         working-directory: ${{ matrix.app.dir }}/android
+        env:
+          NODE_ENV: production
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon -Pandroid.kotlinVersion=1.9.25
+          ./gradlew assembleRelease --no-daemon -Pandroid.kotlinVersion=1.9.25
 
       - name: Prepare named APK
         run: |
           mkdir -p release-apks
-          cp ${{ matrix.app.dir }}/android/app/build/outputs/apk/debug/app-debug.apk release-apks/${{ matrix.app.name }}.apk
+          cp ${{ matrix.app.dir }}/android/app/build/outputs/apk/release/app-release.apk release-apks/${{ matrix.app.name }}.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
