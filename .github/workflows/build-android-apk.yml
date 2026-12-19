@@ -5,6 +5,9 @@ on:
     branches: [master, main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -52,8 +55,26 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon -Pandroid.kotlinVersion=1.9.25
 
+      - name: Prepare named APK
+        run: |
+          mkdir -p release-apks
+          cp ${{ matrix.app.dir }}/android/app/build/outputs/apk/debug/app-debug.apk release-apks/${{ matrix.app.name }}.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.app.name }}-apk
-          path: ${{ matrix.app.dir }}/android/app/build/outputs/apk/debug/app-debug.apk
+          path: release-apks/${{ matrix.app.name }}.apk
+
+      - name: Attach APK to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-latest
+          name: DukaanGo Android APKs (v1.0.0)
+          body: |
+            Installable Android APKs for DukaanGo:
+            - `dukaango-customer.apk` — Customer App
+            - `dukaango-delivery.apk` — Delivery Partner App
+          files: release-apks/${{ matrix.app.name }}.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
