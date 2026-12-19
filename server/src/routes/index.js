@@ -1,0 +1,44 @@
+import { Router } from 'express';
+import healthRoutes from './health.routes.js';
+import authRoutes from '../modules/auth/auth.routes.js';
+import shopRoutes from '../modules/shops/shop.routes.js';
+import categoryRoutes from '../modules/categories/category.routes.js';
+import productRoutes from '../modules/products/product.routes.js';
+import barcodeRoutes from '../modules/barcodes/barcode.routes.js';
+import listingRoutes from '../modules/listings/listing.routes.js';
+import comparisonRoutes from '../modules/comparison/comparison.routes.js';
+import addressRoutes from '../modules/addresses/address.routes.js';
+import cartRoutes from '../modules/cart/cart.routes.js';
+import checkoutRoutes from '../modules/orders/checkout.routes.js';
+import orderRoutes from '../modules/orders/order.routes.js';
+import paymentRoutes from '../modules/payments/payment.routes.js';
+import invoiceRoutes from '../modules/invoices/invoice.routes.js';
+import deliveryRoutes from '../modules/deliveries/delivery.routes.js';
+import reviewRoutes from '../modules/reviews/review.routes.js';
+import adminRoutes from '../modules/admin/admin.routes.js';
+import stockAlertRoutes from '../modules/alerts/stockAlert.routes.js';
+import offerRoutes from '../modules/offers/offer.routes.js';
+
+const router = Router();
+
+router.use('/health', healthRoutes);
+router.use('/auth', authRoutes);
+router.use('/shops', shopRoutes);
+router.use('/categories', categoryRoutes);
+router.use('/products', productRoutes);
+router.use('/barcodes', barcodeRoutes);
+router.use('/vendor-listings', listingRoutes);
+router.use('/comparison', comparisonRoutes);
+router.use('/addresses', addressRoutes);
+router.use('/cart', cartRoutes);
+router.use('/checkout', checkoutRoutes);
+router.use('/orders', orderRoutes);
+router.use('/payments', paymentRoutes);
+router.use('/invoices', invoiceRoutes);
+router.use('/deliveries', deliveryRoutes);
+router.use('/reviews', reviewRoutes);
+router.use('/admin', adminRoutes);
+router.use('/stock-alerts', stockAlertRoutes);
+router.use('/offers', offerRoutes);
+
+export default router;

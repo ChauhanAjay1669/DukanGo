@@ -1,0 +1,24 @@
+{
+  "name": "dukango-monorepo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DukaanGo - Har Dukaan, Ab Online! Hyperlocal Multi-Vendor Marketplace",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "server"
+  ],
+  "scripts": {
+    "dev:server": "npm --workspace=server run dev",
+    "start:server": "npm --workspace=server start",
+    "test:server": "npm --workspace=server test",
+    "dev:customer-web": "npm --workspace=apps/customer-web run dev",
+    "dev:vendor-web": "npm --workspace=apps/vendor-web run dev",
+    "dev:admin-web": "npm --workspace=apps/admin-web run dev",
+    "test": "npm --workspace=server test"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
+}
