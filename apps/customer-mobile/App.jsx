@@ -14,6 +14,8 @@ import { StatusBar } from 'expo-status-bar';
 import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
 import { createApiClient } from '@dukaango/api-client';
+import VendorDashboard from './src/VendorDashboard';
+import AdminDashboard from './src/AdminDashboard';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://dukango.onrender.com';
 const AUTH_KEY = 'dukaango_customer_auth';
@@ -303,6 +305,24 @@ export default function App() {
     } catch (err) {
       setErrorMsg(err.message);
     }
+  }
+
+  if (!showSplash && auth.user?.role === 'VENDOR') {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar style="light" />
+        <VendorDashboard api={api} user={auth.user} onLogout={clearAuth} />
+      </SafeAreaView>
+    );
+  }
+
+  if (!showSplash && (auth.user?.role === 'ADMIN' || auth.user?.role === 'SUPER_ADMIN')) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <StatusBar style="light" />
+        <AdminDashboard api={api} user={auth.user} onLogout={clearAuth} />
+      </SafeAreaView>
+    );
   }
 
   return (
