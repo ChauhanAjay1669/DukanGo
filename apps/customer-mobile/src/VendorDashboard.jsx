@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
   Modal,
+  Platform,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -706,9 +708,11 @@ export default function VendorDashboard({ api, user, onLogout }) {
   );
 }
 
+const TOP_PAD = Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 10 : 14;
+
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F4F6FA' },
-  header: { backgroundColor: '#14213D', paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  header: { backgroundColor: '#14213D', paddingTop: TOP_PAD, paddingHorizontal: 16, paddingBottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   logoBadge: { width: 38, height: 38, borderRadius: 11, backgroundColor: '#FF8A00', justifyContent: 'center', alignItems: 'center' },
   logoText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },

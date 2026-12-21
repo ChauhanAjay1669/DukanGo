@@ -2,8 +2,10 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Modal,
+  Platform,
   SafeAreaView,
   ScrollView,
+  StatusBar as RNStatusBar,
   StyleSheet,
   Text,
   TextInput,
@@ -16,6 +18,7 @@ import * as SecureStore from 'expo-secure-store';
 import { createApiClient } from '@dukaango/api-client';
 import VendorDashboard from './src/VendorDashboard';
 import AdminDashboard from './src/AdminDashboard';
+import AuthScreen from './src/AuthScreen';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://dukango.onrender.com';
 const AUTH_KEY = 'dukaango_customer_auth';
@@ -325,6 +328,24 @@ export default function App() {
     );
   }
 
+  if (!showSplash && tab === 'auth' && !auth.user) {
+    return (
+      <View style={styles.container}>
+        <StatusBar style="light" />
+        <AuthScreen
+          api={api}
+          onAuthSuccess={async (data) => {
+            await saveAuth(data);
+            setStatusMsg(`Welcome, ${data.user.name} (${data.user.role})`);
+            setTab('home');
+            await loadData();
+          }}
+          onContinueGuest={() => setTab('home')}
+        />
+      </View>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar style="light" />
@@ -364,6 +385,20 @@ export default function App() {
                 <Text style={styles.btnText}>Compare Nearby Prices</Text>
               </TouchableOpacity>
             </View>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
+              {['Milk', 'Atta', 'Rice', 'Oil', 'Bread', 'Sugar', 'Paneer'].map((chip) => (
+                <TouchableOpacity
+                  key={chip}
+                  style={styles.quickChip}
+                  onPress={() => {
+                    setQuery(chip);
+                  }}
+                >
+                  <Text style={styles.quickChipText}>{chip}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
 
             {results.map((item) => (
               <View key={item.product._id} style={styles.card}>
@@ -670,9 +705,13 @@ export default function App() {
   );
 }
 
+const TOP_PAD = Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) + 10 : 14;
+
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F4F6FA' },
-  header: { backgroundColor: '#14213D', paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  header: { backgroundColor: '#14213D', paddingTop: TOP_PAD, paddingHorizontal: 16, paddingBottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  quickChip: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, elevation: 1 },
+  quickChipText: { color: '#14213D', fontWeight: '700', fontSize: 12 },
   brandBadge: { width: 38, height: 38, borderRadius: 11, backgroundColor: '#FF8A00', justifyContent: 'center', alignItems: 'center' },
   brandBadgeText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
   heroCard: { backgroundColor: '#14213D', borderRadius: 18, padding: 18, gap: 8 },
