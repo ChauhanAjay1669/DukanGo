@@ -53,6 +53,7 @@ jobs:
         working-directory: ${{ matrix.app.dir }}/android
         env:
           NODE_ENV: production
+          EXPO_PUBLIC_API_URL: https://dukango.onrender.com
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon -Pandroid.kotlinVersion=1.9.25

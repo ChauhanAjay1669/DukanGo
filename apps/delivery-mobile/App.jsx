@@ -4,7 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SecureStore from 'expo-secure-store';
 import { createApiClient } from '@dukaango/api-client';
 
-const API_URL = process.env.EXPO_PUBLIC_API_URL || 'http://10.0.2.2:5000';
+const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://dukango.onrender.com';
 const AUTH_KEY = 'dukaango_delivery_auth';
 
 export default function App() {
