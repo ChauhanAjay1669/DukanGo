@@ -116,10 +116,10 @@ export default function AdminDashboard({ api, user, onLogout }) {
         api.get('/admin/overview'),
         api.get('/admin/shops'),
         api.get('/barcodes/conflicts'),
-        api.get('/barcodes/pending'),
+        api.get('/barcodes/pending').catch(() => ({ pending: [] })),
         api.get('/orders'),
         api.get('/products?limit=25'),
-        api.get('/vendor-listings/admin/all'),
+        api.get('/vendor-listings/admin/all').catch(() => ({ listings: [] })),
       ]);
       setOverview(ov);
       const sorted = [...(sh.shops || [])].sort((a, b) => {
