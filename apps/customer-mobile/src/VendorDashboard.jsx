@@ -58,7 +58,7 @@ export default function VendorDashboard({ api, user, onLogout }) {
   const [shopForm, setShopForm] = useState({ name: '', line1: '', city: 'Indore', pincode: '452001' });
   const [barcode, setBarcode] = useState('');
   const [scanResult, setScanResult] = useState(null);
-  const [prodForm, setProdForm] = useState({ name: '', brand: '', variant: '', packageSize: '500', unit: 'ml' });
+  const [prodForm, setProdForm] = useState({ name: '', brand: '', variant: '', packageSize: '500', unit: 'ml', categoryId: '' });
   const [priceForm, setPriceForm] = useState({ sellingRupees: '', stock: '20' });
   const [counterMap, setCounterMap] = useState({});
   const [stockFilter, setStockFilter] = useState('ALL'); // ALL | LOW_STOCK | OUT_OF_STOCK
@@ -172,17 +172,23 @@ export default function VendorDashboard({ api, user, onLogout }) {
     setError('');
     try {
       let productId = scanResult?.product?._id;
+      let categoryId = prodForm.categoryId || categories[0]?._id;
+      if (!productId && !categoryId) {
+        const freshCats = await api.get('/categories');
+        const list = freshCats.categories || [];
+        setCategories(list);
+        categoryId = list[0]?._id;
+      }
       if (!productId) {
-        const categoryId = categories[0]?._id;
         if (!categoryId) {
-          setError('No category found. Please ask Admin to initialize categories.');
+          setError('No category found. Please ask Admin to create a category first.');
           return;
         }
         const reg = await api.post('/barcodes/register', {
           barcode: scanResult.barcode,
           shopId: activeShopId,
-          categoryId,
           ...prodForm,
+          categoryId,
         });
         productId = reg.product._id;
       }
@@ -420,6 +426,27 @@ export default function VendorDashboard({ api, user, onLogout }) {
                           <TextInput style={[styles.input, { flex: 1 }]} placeholder="Size (e.g. 500)" value={prodForm.packageSize} onChangeText={(v) => setProdForm({ ...prodForm, packageSize: v })} />
                           <TextInput style={[styles.input, { flex: 1 }]} placeholder="Unit (ml/kg/piece)" value={prodForm.unit} onChangeText={(v) => setProdForm({ ...prodForm, unit: v })} />
                         </View>
+                        {categories.length > 0 && (
+                          <View style={{ gap: 6 }}>
+                            <Text style={styles.muted}>Select Category:</Text>
+                            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                              {categories.map((cat) => {
+                                const selected = (prodForm.categoryId || categories[0]?._id) === cat._id;
+                                return (
+                                  <TouchableOpacity
+                                    key={cat._id}
+                                    style={[styles.chip, selected && styles.chipActive]}
+                                    onPress={() => setProdForm({ ...prodForm, categoryId: cat._id })}
+                                  >
+                                    <Text style={[styles.chipText, selected && styles.chipTextActive]}>
+                                      {cat.name}
+                                    </Text>
+                                  </TouchableOpacity>
+                                );
+                              })}
+                            </View>
+                          </View>
+                        )}
                       </View>
                     )}
 

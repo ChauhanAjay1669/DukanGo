@@ -22,10 +22,24 @@ const createCategorySchema = z.object({
 
 const router = Router();
 
+const DEFAULT_CATEGORIES = [
+  { name: 'Dairy', slug: 'dairy', icon: 'milk', sortOrder: 1 },
+  { name: 'Grocery', slug: 'grocery', icon: 'shopping-basket', sortOrder: 2 },
+  { name: 'Fruits & Vegetables', slug: 'fruits-vegetables', icon: 'apple', sortOrder: 3 },
+  { name: 'Bakery', slug: 'bakery', icon: 'croissant', sortOrder: 4 },
+  { name: 'Daily Essentials', slug: 'daily-essentials', icon: 'package', sortOrder: 5 },
+];
+
 router.get(
   '/',
   asyncHandler(async (_req, res) => {
-    const categories = await Category.find({ isActive: true }).sort({ sortOrder: 1, name: 1 });
+    let categories = await Category.find({ isActive: true }).sort({ sortOrder: 1, name: 1 });
+    if (categories.length === 0) {
+      for (const cat of DEFAULT_CATEGORIES) {
+        await Category.updateOne({ slug: cat.slug }, { $setOnInsert: cat }, { upsert: true });
+      }
+      categories = await Category.find({ isActive: true }).sort({ sortOrder: 1, name: 1 });
+    }
     res.status(200).json({ success: true, data: { categories } });
   })
 );
