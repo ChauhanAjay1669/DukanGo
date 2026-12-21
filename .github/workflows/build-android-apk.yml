@@ -12,6 +12,7 @@ jobs:
   build-apk:
     runs-on: ubuntu-latest
     strategy:
+      max-parallel: 1
       matrix:
         app:
           - name: dukaango-customer
@@ -34,6 +35,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: 'gradle'
 
       - name: Install workspace dependencies
         run: npm ci
@@ -56,7 +58,12 @@ jobs:
           EXPO_PUBLIC_API_URL: https://dukango.onrender.com
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon -Pandroid.kotlinVersion=1.9.25
+          for i in 1 2 3; do
+            ./gradlew assembleRelease --no-daemon -Pandroid.kotlinVersion=1.9.25 && break
+            echo "Gradle build attempt $i failed (e.g. Maven 429). Retrying in 20s..."
+            sleep 20
+          done
+          test -f app/build/outputs/apk/release/app-release.apk
 
       - name: Prepare named APK
         run: |
