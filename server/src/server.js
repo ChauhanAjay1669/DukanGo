@@ -2,10 +2,12 @@ import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { connectDatabase, disconnectDatabase } from './database/connection.js';
+import { ensureBootstrapData } from './database/bootstrap.js';
 
 async function startServer() {
   try {
     await connectDatabase();
+    await ensureBootstrapData();
   } catch (error) {
     logger.error('Failed to connect to MongoDB on startup', { error: error.message });
     process.exit(1);

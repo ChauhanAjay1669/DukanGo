@@ -1,8 +1,41 @@
 import React, { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import {
+  Modal,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 
 function formatRupees(paise) {
   return `₹${(Number(paise || 0) / 100).toFixed(2).replace(/\.00$/, '')}`;
+}
+
+const STATUS_COLORS = {
+  APPROVED: { bg: '#E6F4EE', fg: '#16865C' },
+  PENDING: { bg: '#FFF4E5', fg: '#B86200' },
+  REJECTED: { bg: '#FDECEC', fg: '#D64545' },
+  IN_STOCK: { bg: '#E6F4EE', fg: '#16865C' },
+  LOW_STOCK: { bg: '#FFF4E5', fg: '#B86200' },
+  OUT_OF_STOCK: { bg: '#FDECEC', fg: '#D64545' },
+  PLACED: { bg: '#EEF2FF', fg: '#14213D' },
+  ACCEPTED: { bg: '#E6F4EE', fg: '#16865C' },
+  PREPARING: { bg: '#FFF4E5', fg: '#B86200' },
+  READY: { bg: '#E6F4EE', fg: '#16865C' },
+  DELIVERED: { bg: '#E6F4EE', fg: '#16865C' },
+  COUNTERED: { bg: '#EEF2FF', fg: '#3B5BDB' },
+};
+
+function StatusPill({ status }) {
+  const c = STATUS_COLORS[status] || { bg: '#F1F5F9', fg: '#475569' };
+  return (
+    <View style={[styles.pill, { backgroundColor: c.bg }]}>
+      <Text style={[styles.pillText, { color: c.fg }]}>{status.replace(/_/g, ' ')}</Text>
+    </View>
+  );
 }
 
 export default function VendorDashboard({ api, user, onLogout }) {
@@ -16,12 +49,19 @@ export default function VendorDashboard({ api, user, onLogout }) {
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
 
+  // Camera barcode scanner state
+  const [permission, requestPermission] = useCameraPermissions();
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [scanLock, setScanLock] = useState(false);
+
+  // Forms
   const [shopForm, setShopForm] = useState({ name: '', line1: '', city: 'Indore', pincode: '452001' });
   const [barcode, setBarcode] = useState('');
   const [scanResult, setScanResult] = useState(null);
   const [prodForm, setProdForm] = useState({ name: '', brand: '', variant: '', packageSize: '500', unit: 'ml' });
   const [priceForm, setPriceForm] = useState({ sellingRupees: '', stock: '20' });
   const [counterMap, setCounterMap] = useState({});
+  const [stockFilter, setStockFilter] = useState('ALL'); // ALL | LOW_STOCK | OUT_OF_STOCK
 
   useEffect(() => {
     loadData();
@@ -53,6 +93,46 @@ export default function VendorDashboard({ api, user, onLogout }) {
     }
   }
 
+  async function openCameraScanner() {
+    setError('');
+    if (!permission?.granted) {
+      const res = await requestPermission();
+      if (!res.granted) {
+        setError('Camera permission is required to scan barcodes. You can also enter the barcode manually.');
+        return;
+      }
+    }
+    setScanLock(false);
+    setCameraOpen(true);
+  }
+
+  async function handleBarcodeScanned({ data }) {
+    if (scanLock || !data) return;
+    setScanLock(true);
+    setCameraOpen(false);
+    setBarcode(String(data));
+    await lookupCode(String(data));
+  }
+
+  async function lookupCode(code) {
+    if (!code.trim() || !activeShopId) return;
+    setError('');
+    setNotice('');
+    try {
+      const data = await api.get(`/barcodes/${encodeURIComponent(code.trim())}/lookup?shopId=${activeShopId}`);
+      setScanResult(data);
+      if (data.existingListing) {
+        setPriceForm({
+          sellingRupees: String(data.existingListing.sellingPricePaise / 100),
+          stock: String(data.existingListing.stockQuantity),
+        });
+      }
+      setNotice(`Barcode scanned: ${data.barcode}`);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   async function handleCreateShop() {
     setError('');
     try {
@@ -60,7 +140,12 @@ export default function VendorDashboard({ api, user, onLogout }) {
         name: shopForm.name.trim(),
         phone: user.phone,
         categories: ['grocery', 'dairy'],
-        address: { line1: shopForm.line1.trim(), city: shopForm.city.trim(), state: 'MP', pincode: shopForm.pincode.trim() },
+        address: {
+          line1: shopForm.line1.trim(),
+          city: shopForm.city.trim(),
+          state: 'MP',
+          pincode: shopForm.pincode.trim(),
+        },
         location: { latitude: 22.7196, longitude: 75.8577 },
         deliveryRadiusKm: 4,
       });
@@ -83,24 +168,6 @@ export default function VendorDashboard({ api, user, onLogout }) {
     }
   }
 
-  async function handleLookupBarcode() {
-    if (!barcode.trim() || !activeShopId) return;
-    setError('');
-    setNotice('');
-    try {
-      const data = await api.get(`/barcodes/${encodeURIComponent(barcode.trim())}/lookup?shopId=${activeShopId}`);
-      setScanResult(data);
-      if (data.existingListing) {
-        setPriceForm({
-          sellingRupees: String(data.existingListing.sellingPricePaise / 100),
-          stock: String(data.existingListing.stockQuantity),
-        });
-      }
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
   async function handleSaveProduct() {
     setError('');
     try {
@@ -108,7 +175,7 @@ export default function VendorDashboard({ api, user, onLogout }) {
       if (!productId) {
         const categoryId = categories[0]?._id;
         if (!categoryId) {
-          setError('No category found. Ask Admin to seed/create a category first.');
+          setError('No category found. Please ask Admin to initialize categories.');
           return;
         }
         const reg = await api.post('/barcodes/register', {
@@ -125,7 +192,7 @@ export default function VendorDashboard({ api, user, onLogout }) {
           sellingPricePaise: Math.round(Number(priceForm.sellingRupees) * 100),
           stockQuantity: Number(priceForm.stock),
         });
-        setNotice('Listing updated!');
+        setNotice('Product price & stock updated!');
       } else {
         await api.post('/vendor-listings', {
           shopId: activeShopId,
@@ -133,7 +200,7 @@ export default function VendorDashboard({ api, user, onLogout }) {
           sellingPricePaise: Math.round(Number(priceForm.sellingRupees) * 100),
           stockQuantity: Number(priceForm.stock),
         });
-        setNotice('Product added to your shop!');
+        setNotice('Product added to your live shop shelf!');
       }
       setBarcode('');
       setScanResult(null);
@@ -159,7 +226,9 @@ export default function VendorDashboard({ api, user, onLogout }) {
     try {
       await api.patch(`/offers/${offerId}/respond`, {
         action,
-        ...(action === 'COUNTER' ? { counterUnitPricePaise: Math.round(Number(counterMap[offerId]) * 100) } : {}),
+        ...(action === 'COUNTER'
+          ? { counterUnitPricePaise: Math.round(Number(counterMap[offerId]) * 100) }
+          : {}),
       });
       setNotice(`Offer ${action.toLowerCase()}ed!`);
       await loadData();
@@ -179,84 +248,189 @@ export default function VendorDashboard({ api, user, onLogout }) {
   }
 
   const activeShop = shops.find((s) => s._id === activeShopId);
+  const pendingOrders = orders.filter((o) => o.status === 'PLACED').length;
+  const pendingOffers = offers.filter((o) => o.status === 'PENDING').length;
+  const lowStockCount = listings.filter((l) => l.availability === 'LOW_STOCK').length;
+  const totalSalesPaise = orders
+    .filter((o) => !['CANCELLED', 'REJECTED'].includes(o.status))
+    .reduce((sum, o) => sum + (o.totalPaise || 0), 0);
+
+  const filteredListings = listings.filter((l) => {
+    if (stockFilter === 'ALL') return true;
+    return l.availability === stockFilter;
+  });
 
   return (
     <View style={styles.root}>
+      {/* Studio Navy Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Shopkeeper Dashboard</Text>
-          <Text style={styles.subtitle}>{activeShop?.name || user.name}</Text>
+        <View style={styles.brandRow}>
+          <View style={styles.logoBadge}>
+            <Text style={styles.logoText}>DG</Text>
+          </View>
+          <View>
+            <Text style={styles.title}>{activeShop?.name || 'DukaanGo Vendor'}</Text>
+            <Text style={styles.subtitle}>Shopkeeper Control Center</Text>
+          </View>
         </View>
-        <TouchableOpacity onPress={onLogout}>
-          <Text style={styles.logout}>Logout</Text>
+        <TouchableOpacity style={styles.logoutChip} onPress={onLogout}>
+          <Text style={styles.logoutText}>Logout</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
-        {error ? <Text style={styles.err}>{error}</Text> : null}
-        {notice ? <Text style={styles.ok}>{notice}</Text> : null}
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        {error ? (
+          <View style={styles.alertError}>
+            <Text style={styles.alertErrorText}>{error}</Text>
+          </View>
+        ) : null}
+        {notice ? (
+          <View style={styles.alertOk}>
+            <Text style={styles.alertOkText}>{notice}</Text>
+          </View>
+        ) : null}
 
         {shops.length === 0 ? (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Register Your Shop</Text>
-            <TextInput style={styles.input} placeholder="Shop Name (e.g. Gupta Kirana)" value={shopForm.name} onChangeText={(v) => setShopForm({ ...shopForm, name: v })} />
-            <TextInput style={styles.input} placeholder="Shop Address" value={shopForm.line1} onChangeText={(v) => setShopForm({ ...shopForm, line1: v })} />
-            <TextInput style={styles.input} placeholder="City" value={shopForm.city} onChangeText={(v) => setShopForm({ ...shopForm, city: v })} />
-            <TextInput style={styles.input} placeholder="6-digit Pincode" value={shopForm.pincode} onChangeText={(v) => setShopForm({ ...shopForm, pincode: v })} />
-            <TouchableOpacity style={styles.accentBtn} onPress={handleCreateShop}>
-              <Text style={styles.btnText}>Submit Shop for Approval</Text>
-            </TouchableOpacity>
+          <View style={styles.heroCard}>
+            <Text style={styles.heroTitle}>Open Your Digital Dukaan</Text>
+            <Text style={styles.heroSub}>Register your shop once and reach nearby customers instantly.</Text>
+            <View style={{ gap: 10, marginTop: 12 }}>
+              <TextInput style={styles.input} placeholder="Shop Name (e.g. Gupta Kirana Store)" value={shopForm.name} onChangeText={(v) => setShopForm({ ...shopForm, name: v })} />
+              <TextInput style={styles.input} placeholder="Street Address" value={shopForm.line1} onChangeText={(v) => setShopForm({ ...shopForm, line1: v })} />
+              <View style={styles.rowGap}>
+                <TextInput style={[styles.input, { flex: 1 }]} placeholder="City" value={shopForm.city} onChangeText={(v) => setShopForm({ ...shopForm, city: v })} />
+                <TextInput style={[styles.input, { flex: 1 }]} placeholder="Pincode" keyboardType="number-pad" value={shopForm.pincode} onChangeText={(v) => setShopForm({ ...shopForm, pincode: v })} />
+              </View>
+              <TouchableOpacity style={styles.accentBtn} onPress={handleCreateShop}>
+                <Text style={styles.btnText}>Submit Shop for Approval</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         ) : (
           <>
             {tab === 'dashboard' && (
-              <View style={{ gap: 10 }}>
-                <View style={styles.card}>
-                  <Text style={styles.cardTitle}>{activeShop?.name}</Text>
-                  <Text style={styles.muted}>Status: {activeShop?.verificationStatus}</Text>
+              <View style={{ gap: 14 }}>
+                {/* Shop Live Status Card */}
+                <View style={styles.heroBanner}>
+                  <View style={styles.rowBetween}>
+                    <View>
+                      <Text style={styles.bannerLabel}>SHOP STATUS</Text>
+                      <Text style={styles.bannerTitle}>
+                        {activeShop?.isOpenNow ? 'Open for Orders' : 'Currently Closed'}
+                      </Text>
+                    </View>
+                    <StatusPill status={activeShop?.verificationStatus || 'PENDING'} />
+                  </View>
                   <TouchableOpacity
-                    style={activeShop?.isOpenNow ? styles.successBtn : styles.dangerBtn}
+                    style={[styles.toggleBtn, { backgroundColor: activeShop?.isOpenNow ? '#16865C' : '#D64545' }]}
                     onPress={() => handleToggleOpen(activeShop)}
                   >
                     <Text style={styles.btnText}>
-                      {activeShop?.isOpenNow ? 'Shop OPEN (Tap to Close)' : 'Shop CLOSED (Tap to Open)'}
+                      {activeShop?.isOpenNow ? '● Live — Tap to Close Shop' : '○ Closed — Tap to Open Shop'}
                     </Text>
                   </TouchableOpacity>
                 </View>
-                <View style={styles.statsRow}>
-                  <View style={styles.statCard}><Text style={styles.statNum}>{listings.length}</Text><Text style={styles.muted}>Products</Text></View>
-                  <View style={styles.statCard}><Text style={styles.statNum}>{orders.length}</Text><Text style={styles.muted}>Orders</Text></View>
-                  <View style={styles.statCard}><Text style={styles.statNum}>{offers.filter((o) => o.status === 'PENDING').length}</Text><Text style={styles.muted}>Bargains</Text></View>
+
+                {/* KPI Grid */}
+                <View style={styles.kpiGrid}>
+                  <View style={styles.kpiCard}>
+                    <Text style={styles.kpiLabel}>Total Sales</Text>
+                    <Text style={[styles.kpiValue, { color: '#16865C' }]}>{formatRupees(totalSalesPaise)}</Text>
+                  </View>
+                  <View style={styles.kpiCard}>
+                    <Text style={styles.kpiLabel}>New Orders</Text>
+                    <Text style={[styles.kpiValue, { color: '#14213D' }]}>{pendingOrders}</Text>
+                  </View>
+                  <View style={styles.kpiCard}>
+                    <Text style={styles.kpiLabel}>Low Stock</Text>
+                    <Text style={[styles.kpiValue, { color: '#FF8A00' }]}>{lowStockCount}</Text>
+                  </View>
+                  <View style={styles.kpiCard}>
+                    <Text style={styles.kpiLabel}>Bargain Offers</Text>
+                    <Text style={[styles.kpiValue, { color: '#3B5BDB' }]}>{pendingOffers}</Text>
+                  </View>
+                </View>
+
+                {/* Quick Actions */}
+                <View style={styles.card}>
+                  <Text style={styles.sectionTitle}>Quick Actions</Text>
+                  <View style={styles.rowGap}>
+                    <TouchableOpacity style={[styles.accentBtn, { flex: 1 }]} onPress={() => setTab('barcode')}>
+                      <Text style={styles.btnText}>Scan Barcode</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[styles.primaryBtn, { flex: 1 }]} onPress={() => setTab('inventory')}>
+                      <Text style={styles.btnText}>Manage Stock</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               </View>
             )}
 
             {tab === 'barcode' && (
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>Barcode Scan / Lookup</Text>
-                <TextInput style={styles.input} placeholder="Enter Barcode (e.g. 8901262010016)" value={barcode} onChangeText={setBarcode} />
-                <TouchableOpacity style={styles.primaryBtn} onPress={handleLookupBarcode}>
-                  <Text style={styles.btnText}>Lookup Barcode</Text>
-                </TouchableOpacity>
+              <View style={{ gap: 14 }}>
+                {/* Camera Hero Card */}
+                <View style={styles.scannerHero}>
+                  <View style={styles.scanFrameIcon}>
+                    <Text style={styles.scanFrameText}>[ |||| ]</Text>
+                  </View>
+                  <Text style={styles.scannerHeroTitle}>Smart Barcode Scanner</Text>
+                  <Text style={styles.scannerHeroSub}>
+                    Point your camera at any EAN-13, UPC, or Code-128 barcode to instantly load product details.
+                  </Text>
+                  <TouchableOpacity style={styles.accentBtn} onPress={openCameraScanner}>
+                    <Text style={styles.btnText}>Open Camera Scanner</Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Manual Entry Fallback */}
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>Or Enter Barcode Manually</Text>
+                  <View style={styles.rowGap}>
+                    <TextInput
+                      style={[styles.input, { flex: 1 }]}
+                      placeholder="e.g. 8901262010016"
+                      value={barcode}
+                      onChangeText={setBarcode}
+                    />
+                    <TouchableOpacity style={styles.primaryBtn} onPress={() => lookupCode(barcode)}>
+                      <Text style={styles.btnText}>Lookup</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
 
                 {scanResult && (
-                  <View style={{ gap: 8, marginTop: 8 }}>
-                    <Text style={styles.ok}>Status: {scanResult.status}</Text>
+                  <View style={styles.card}>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.cardTitle}>Scanned: {scanResult.barcode}</Text>
+                      <StatusPill status={scanResult.status === 'PRODUCT_FOUND' ? 'APPROVED' : 'PENDING'} />
+                    </View>
                     {scanResult.product ? (
-                      <Text style={styles.muted}>
-                        {scanResult.product.name} ({scanResult.product.packageSize} {scanResult.product.unit})
-                      </Text>
+                      <View style={styles.foundBox}>
+                        <Text style={styles.foundTitle}>{scanResult.product.name}</Text>
+                        <Text style={styles.muted}>
+                          {scanResult.product.brand} · {scanResult.product.packageSize} {scanResult.product.unit}
+                        </Text>
+                      </View>
                     ) : (
-                      <>
+                      <View style={{ gap: 8 }}>
+                        <Text style={styles.muted}>New product! Register it once for all shops:</Text>
                         <TextInput style={styles.input} placeholder="Product Name" value={prodForm.name} onChangeText={(v) => setProdForm({ ...prodForm, name: v })} />
-                        <TextInput style={styles.input} placeholder="Brand" value={prodForm.brand} onChangeText={(v) => setProdForm({ ...prodForm, brand: v })} />
-                        <TextInput style={styles.input} placeholder="Size (e.g. 500)" value={prodForm.packageSize} onChangeText={(v) => setProdForm({ ...prodForm, packageSize: v })} />
-                      </>
+                        <TextInput style={styles.input} placeholder="Brand (e.g. Amul)" value={prodForm.brand} onChangeText={(v) => setProdForm({ ...prodForm, brand: v })} />
+                        <View style={styles.rowGap}>
+                          <TextInput style={[styles.input, { flex: 1 }]} placeholder="Size (e.g. 500)" value={prodForm.packageSize} onChangeText={(v) => setProdForm({ ...prodForm, packageSize: v })} />
+                          <TextInput style={[styles.input, { flex: 1 }]} placeholder="Unit (ml/kg/piece)" value={prodForm.unit} onChangeText={(v) => setProdForm({ ...prodForm, unit: v })} />
+                        </View>
+                      </View>
                     )}
-                    <TextInput style={styles.input} placeholder="Selling Price (₹)" keyboardType="numeric" value={priceForm.sellingRupees} onChangeText={(v) => setPriceForm({ ...priceForm, sellingRupees: v })} />
-                    <TextInput style={styles.input} placeholder="Stock Quantity" keyboardType="numeric" value={priceForm.stock} onChangeText={(v) => setPriceForm({ ...priceForm, stock: v })} />
+
+                    <View style={styles.rowGap}>
+                      <TextInput style={[styles.input, { flex: 1 }]} placeholder="Selling Price (₹)" keyboardType="numeric" value={priceForm.sellingRupees} onChangeText={(v) => setPriceForm({ ...priceForm, sellingRupees: v })} />
+                      <TextInput style={[styles.input, { flex: 1 }]} placeholder="Shelf Stock" keyboardType="numeric" value={priceForm.stock} onChangeText={(v) => setPriceForm({ ...priceForm, stock: v })} />
+                    </View>
                     <TouchableOpacity style={styles.accentBtn} onPress={handleSaveProduct}>
-                      <Text style={styles.btnText}>{scanResult.existingListing ? 'Update Listing' : 'Save to My Shop'}</Text>
+                      <Text style={styles.btnText}>
+                        {scanResult.existingListing ? 'Update Price & Stock' : 'Save to Live Shelf'}
+                      </Text>
                     </TouchableOpacity>
                   </View>
                 )}
@@ -264,26 +438,54 @@ export default function VendorDashboard({ api, user, onLogout }) {
             )}
 
             {tab === 'inventory' && (
-              <View style={{ gap: 10 }}>
-                <Text style={styles.cardTitle}>My Inventory ({listings.length})</Text>
-                {listings.length === 0 ? (
-                  <Text style={styles.muted}>No products yet. Use Barcode tab to add products.</Text>
+              <View style={{ gap: 12 }}>
+                {/* Filter Chips */}
+                <View style={styles.rowGap}>
+                  {[
+                    ['ALL', `All (${listings.length})`],
+                    ['LOW_STOCK', `Low (${lowStockCount})`],
+                    ['OUT_OF_STOCK', 'Out of Stock'],
+                  ].map(([key, label]) => (
+                    <TouchableOpacity
+                      key={key}
+                      style={[styles.chip, stockFilter === key && styles.chipActive]}
+                      onPress={() => setStockFilter(key)}
+                    >
+                      <Text style={[styles.chipText, stockFilter === key && styles.chipTextActive]}>
+                        {label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {filteredListings.length === 0 ? (
+                  <View style={styles.emptyCard}>
+                    <Text style={styles.emptyTitle}>No products here</Text>
+                    <Text style={styles.muted}>Scan a barcode to add items to your shop shelf.</Text>
+                  </View>
                 ) : (
-                  listings.map((l) => (
+                  filteredListings.map((l) => (
                     <View key={l._id} style={styles.card}>
-                      <Text style={styles.cardTitle}>
-                        {l.productId?.name} ({l.productId?.packageSize} {l.productId?.unit})
-                      </Text>
-                      <Text style={styles.muted}>
-                        {formatRupees(l.sellingPricePaise)} · Stock: {l.stockQuantity} ({l.availability})
-                      </Text>
-                      <View style={styles.rowGap}>
-                        <TouchableOpacity style={[styles.outlineBtn, { flex: 1 }]} onPress={() => handleAdjustStock(l, -1)}>
-                          <Text style={styles.outlineText}>-1 Stock</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity style={[styles.primaryBtn, { flex: 1 }]} onPress={() => handleAdjustStock(l, 5)}>
-                          <Text style={styles.btnText}>+5 Stock</Text>
-                        </TouchableOpacity>
+                      <View style={styles.rowBetween}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.cardTitle}>{l.productId?.name}</Text>
+                          <Text style={styles.muted}>
+                            {l.productId?.brand || 'Local'} · {l.productId?.packageSize} {l.productId?.unit}
+                          </Text>
+                        </View>
+                        <StatusPill status={l.availability} />
+                      </View>
+                      <View style={styles.rowBetween}>
+                        <Text style={styles.priceBig}>{formatRupees(l.sellingPricePaise)}</Text>
+                        <View style={styles.qtyRow}>
+                          <TouchableOpacity style={styles.qtyBtn} onPress={() => handleAdjustStock(l, -1)}>
+                            <Text style={styles.qtyBtnText}>-</Text>
+                          </TouchableOpacity>
+                          <Text style={styles.qtyText}>{l.stockQuantity} in stock</Text>
+                          <TouchableOpacity style={[styles.qtyBtn, { backgroundColor: '#14213D' }]} onPress={() => handleAdjustStock(l, 5)}>
+                            <Text style={[styles.qtyBtnText, { color: '#FFFFFF' }]}>+5</Text>
+                          </TouchableOpacity>
+                        </View>
                       </View>
                     </View>
                   ))
@@ -292,87 +494,148 @@ export default function VendorDashboard({ api, user, onLogout }) {
             )}
 
             {tab === 'orders' && (
-              <View style={{ gap: 10 }}>
-                <Text style={styles.cardTitle}>Incoming Orders ({orders.length})</Text>
-                {orders.map((o) => (
-                  <View key={o._id} style={styles.card}>
-                    <Text style={styles.cardTitle}>{o.orderNumber} · {o.status}</Text>
-                    <Text style={styles.muted}>{o.customerId?.name} · {formatRupees(o.totalPaise)}</Text>
-                    <View style={styles.rowGap}>
-                      {o.status === 'PLACED' && (
-                        <>
-                          <TouchableOpacity style={[styles.successBtn, { flex: 1 }]} onPress={() => handleOrderStatus(o._id, 'ACCEPTED')}>
-                            <Text style={styles.btnText}>Accept</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity style={[styles.dangerBtn, { flex: 1 }]} onPress={() => handleOrderStatus(o._id, 'REJECTED')}>
-                            <Text style={styles.btnText}>Reject</Text>
-                          </TouchableOpacity>
-                        </>
-                      )}
-                      {o.status === 'ACCEPTED' && (
-                        <TouchableOpacity style={[styles.primaryBtn, { flex: 1 }]} onPress={() => handleOrderStatus(o._id, 'PREPARING')}>
-                          <Text style={styles.btnText}>Preparing</Text>
-                        </TouchableOpacity>
-                      )}
-                      {o.status === 'PREPARING' && (
-                        <TouchableOpacity style={[styles.accentBtn, { flex: 1 }]} onPress={() => handleOrderStatus(o._id, 'READY')}>
-                          <Text style={styles.btnText}>Ready</Text>
-                        </TouchableOpacity>
-                      )}
-                    </View>
+              <View style={{ gap: 12 }}>
+                {orders.length === 0 ? (
+                  <View style={styles.emptyCard}>
+                    <Text style={styles.emptyTitle}>No incoming orders yet</Text>
+                    <Text style={styles.muted}>Keep your shop OPEN so nearby customers can order.</Text>
                   </View>
-                ))}
+                ) : (
+                  orders.map((o) => (
+                    <View key={o._id} style={styles.card}>
+                      <View style={styles.rowBetween}>
+                        <Text style={styles.cardTitle}>{o.orderNumber}</Text>
+                        <StatusPill status={o.status} />
+                      </View>
+                      <Text style={styles.muted}>
+                        {o.customerId?.name} · {o.items?.length || 0} item(s) · {o.deliveryMode?.replace('_', ' ')}
+                      </Text>
+                      <View style={styles.rowBetween}>
+                        <Text style={styles.priceBig}>{formatRupees(o.totalPaise)}</Text>
+                        <Text style={styles.muted}>{o.paymentMethod}</Text>
+                      </View>
+                      <View style={styles.rowGap}>
+                        {o.status === 'PLACED' && (
+                          <>
+                            <TouchableOpacity style={[styles.successBtn, { flex: 1 }]} onPress={() => handleOrderStatus(o._id, 'ACCEPTED')}>
+                              <Text style={styles.btnText}>Accept Order</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={[styles.dangerBtn, { flex: 1 }]} onPress={() => handleOrderStatus(o._id, 'REJECTED')}>
+                              <Text style={styles.btnText}>Reject</Text>
+                            </TouchableOpacity>
+                          </>
+                        )}
+                        {o.status === 'ACCEPTED' && (
+                          <TouchableOpacity style={[styles.primaryBtn, { flex: 1 }]} onPress={() => handleOrderStatus(o._id, 'PREPARING')}>
+                            <Text style={styles.btnText}>Start Preparing</Text>
+                          </TouchableOpacity>
+                        )}
+                        {o.status === 'PREPARING' && (
+                          <TouchableOpacity style={[styles.accentBtn, { flex: 1 }]} onPress={() => handleOrderStatus(o._id, 'READY')}>
+                            <Text style={styles.btnText}>Mark Ready for Pickup</Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
+                    </View>
+                  ))
+                )}
               </View>
             )}
 
             {tab === 'bargains' && (
-              <View style={{ gap: 10 }}>
-                <Text style={styles.cardTitle}>Customer Bargains ({offers.length})</Text>
-                {offers.map((of) => (
-                  <View key={of._id} style={styles.card}>
-                    <Text style={styles.cardTitle}>{of.productId?.name} ({of.quantity}x) · {of.status}</Text>
-                    <Text style={styles.muted}>
-                      Original: {formatRupees(of.originalUnitPricePaise)} · Offered: {formatRupees(of.proposedUnitPricePaise)}
-                    </Text>
-                    {of.status === 'PENDING' && (
-                      <>
-                        <TextInput
-                          style={styles.input}
-                          placeholder="Counter price ₹/unit"
-                          keyboardType="numeric"
-                          value={counterMap[of._id] || ''}
-                          onChangeText={(v) => setCounterMap({ ...counterMap, [of._id]: v })}
-                        />
-                        <View style={styles.rowGap}>
-                          <TouchableOpacity style={[styles.successBtn, { flex: 1 }]} onPress={() => handleOfferAction(of._id, 'ACCEPT')}>
-                            <Text style={styles.btnText}>Accept</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity style={[styles.accentBtn, { flex: 1 }]} onPress={() => handleOfferAction(of._id, 'COUNTER')}>
-                            <Text style={styles.btnText}>Counter</Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity style={[styles.dangerBtn, { flex: 1 }]} onPress={() => handleOfferAction(of._id, 'REJECT')}>
-                            <Text style={styles.btnText}>Reject</Text>
-                          </TouchableOpacity>
-                        </View>
-                      </>
-                    )}
+              <View style={{ gap: 12 }}>
+                {offers.length === 0 ? (
+                  <View style={styles.emptyCard}>
+                    <Text style={styles.emptyTitle}>No bargain offers yet</Text>
+                    <Text style={styles.muted}>Customer bulk & near-expiry offers will appear here.</Text>
                   </View>
-                ))}
+                ) : (
+                  offers.map((of) => (
+                    <View key={of._id} style={styles.card}>
+                      <View style={styles.rowBetween}>
+                        <Text style={styles.cardTitle}>
+                          {of.productId?.name} × {of.quantity}
+                        </Text>
+                        <StatusPill status={of.status} />
+                      </View>
+                      <Text style={styles.muted}>
+                        {of.customerId?.name} · {of.reason?.replace('_', ' ')}
+                      </Text>
+                      <View style={styles.offerCompareRow}>
+                        <View style={styles.offerBox}>
+                          <Text style={styles.muted}>Your Price</Text>
+                          <Text style={styles.offerAmt}>{formatRupees(of.originalUnitPricePaise)}</Text>
+                        </View>
+                        <View style={[styles.offerBox, { backgroundColor: '#FFF4E5' }]}>
+                          <Text style={styles.muted}>Customer Offer</Text>
+                          <Text style={[styles.offerAmt, { color: '#B86200' }]}>
+                            {formatRupees(of.proposedUnitPricePaise)}
+                          </Text>
+                        </View>
+                      </View>
+                      {of.status === 'PENDING' && (
+                        <>
+                          <TextInput
+                            style={styles.input}
+                            placeholder="Counter price ₹ / unit (optional)"
+                            keyboardType="numeric"
+                            value={counterMap[of._id] || ''}
+                            onChangeText={(v) => setCounterMap({ ...counterMap, [of._id]: v })}
+                          />
+                          <View style={styles.rowGap}>
+                            <TouchableOpacity style={[styles.successBtn, { flex: 1 }]} onPress={() => handleOfferAction(of._id, 'ACCEPT')}>
+                              <Text style={styles.btnText}>Accept</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={[styles.accentBtn, { flex: 1 }]} onPress={() => handleOfferAction(of._id, 'COUNTER')}>
+                              <Text style={styles.btnText}>Counter</Text>
+                            </TouchableOpacity>
+                            <TouchableOpacity style={[styles.dangerBtn, { flex: 1 }]} onPress={() => handleOfferAction(of._id, 'REJECT')}>
+                              <Text style={styles.btnText}>Reject</Text>
+                            </TouchableOpacity>
+                          </View>
+                        </>
+                      )}
+                    </View>
+                  ))
+                )}
               </View>
             )}
           </>
         )}
       </ScrollView>
 
+      {/* Live Camera Barcode Scanner Modal */}
+      <Modal visible={cameraOpen} animationType="slide">
+        <View style={styles.cameraContainer}>
+          <CameraView
+            style={styles.camera}
+            facing="back"
+            barcodeScannerSettings={{
+              barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128'],
+            }}
+            onBarcodeScanned={handleBarcodeScanned}
+          />
+          <View style={styles.cameraOverlay}>
+            <Text style={styles.cameraHint}>Align product barcode inside the frame</Text>
+            <View style={styles.reticle} />
+            <TouchableOpacity style={styles.cameraCloseBtn} onPress={() => setCameraOpen(false)}>
+              <Text style={styles.btnText}>Close Camera</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Modern Bottom Tab Bar */}
       <View style={styles.tabBar}>
         {[
           ['dashboard', 'Home'],
-          ['barcode', 'Barcode'],
+          ['barcode', 'Scan'],
           ['inventory', 'Stock'],
-          ['orders', 'Orders'],
-          ['bargains', 'Bargains'],
+          ['orders', pendingOrders > 0 ? `Orders (${pendingOrders})` : 'Orders'],
+          ['bargains', pendingOffers > 0 ? `Offers (${pendingOffers})` : 'Offers'],
         ].map(([k, label]) => (
           <TouchableOpacity key={k} style={styles.tabBtn} onPress={() => setTab(k)}>
+            <View style={[styles.tabDot, tab === k && styles.tabDotActive]} />
             <Text style={[styles.tabText, tab === k && styles.tabActive]}>{label}</Text>
           </TouchableOpacity>
         ))}
@@ -382,31 +645,76 @@ export default function VendorDashboard({ api, user, onLogout }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#F7F8FA' },
-  header: { backgroundColor: '#14213D', padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { color: '#FFFFFF', fontSize: 18, fontWeight: '700' },
-  subtitle: { color: '#CBD5E1', fontSize: 12 },
-  logout: { color: '#FF8A00', fontWeight: '700', fontSize: 13 },
-  body: { padding: 14, gap: 12 },
-  err: { color: '#D64545', fontWeight: '600' },
-  ok: { color: '#16865C', fontWeight: '600' },
-  muted: { color: '#697586', fontSize: 12 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', gap: 8 },
+  root: { flex: 1, backgroundColor: '#F4F6FA' },
+  header: { backgroundColor: '#14213D', paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  logoBadge: { width: 38, height: 38, borderRadius: 11, backgroundColor: '#FF8A00', justifyContent: 'center', alignItems: 'center' },
+  logoText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
+  title: { color: '#FFFFFF', fontSize: 17, fontWeight: '700' },
+  subtitle: { color: '#B6C2D9', fontSize: 11 },
+  logoutChip: { backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20 },
+  logoutText: { color: '#FF8A00', fontWeight: '700', fontSize: 12 },
+  body: { padding: 14, gap: 12, paddingBottom: 26 },
+  alertError: { backgroundColor: '#FDECEC', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#F5C2C2' },
+  alertErrorText: { color: '#D64545', fontWeight: '600', fontSize: 13 },
+  alertOk: { backgroundColor: '#E6F4EE', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#B5E0CE' },
+  alertOkText: { color: '#16865C', fontWeight: '600', fontSize: 13 },
+  heroCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 18, borderWidth: 1, borderColor: '#E2E8F0' },
+  heroTitle: { fontSize: 20, fontWeight: '800', color: '#14213D' },
+  heroSub: { fontSize: 13, color: '#697586', marginTop: 4 },
+  heroBanner: { backgroundColor: '#14213D', borderRadius: 18, padding: 18, gap: 12 },
+  bannerLabel: { color: '#FF8A00', fontSize: 11, fontWeight: '700', letterSpacing: 1 },
+  bannerTitle: { color: '#FFFFFF', fontSize: 20, fontWeight: '800', marginTop: 2 },
+  toggleBtn: { paddingVertical: 12, borderRadius: 12, alignItems: 'center' },
+  kpiGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  kpiCard: { width: '48%', backgroundColor: '#FFFFFF', borderRadius: 16, padding: 16, borderWidth: 1, borderColor: '#E5EAF2' },
+  kpiLabel: { fontSize: 12, color: '#697586', fontWeight: '600' },
+  kpiValue: { fontSize: 24, fontWeight: '800', marginTop: 4 },
+  card: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 15, borderWidth: 1, borderColor: '#E5EAF2', gap: 10 },
+  sectionTitle: { fontSize: 15, fontWeight: '800', color: '#14213D' },
   cardTitle: { fontSize: 15, fontWeight: '700', color: '#14213D' },
-  statsRow: { flexDirection: 'row', gap: 8 },
-  statCard: { flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 12, alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0' },
-  statNum: { fontSize: 20, fontWeight: '800', color: '#14213D' },
-  input: { borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 10, fontSize: 14 },
-  primaryBtn: { backgroundColor: '#14213D', padding: 10, borderRadius: 8, alignItems: 'center' },
-  accentBtn: { backgroundColor: '#FF8A00', padding: 10, borderRadius: 8, alignItems: 'center' },
-  successBtn: { backgroundColor: '#16865C', padding: 10, borderRadius: 8, alignItems: 'center' },
-  dangerBtn: { backgroundColor: '#D64545', padding: 10, borderRadius: 8, alignItems: 'center' },
-  outlineBtn: { borderWidth: 1, borderColor: '#14213D', padding: 10, borderRadius: 8, alignItems: 'center' },
-  outlineText: { color: '#14213D', fontWeight: '700', fontSize: 12 },
-  btnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 12 },
-  rowGap: { flexDirection: 'row', gap: 8 },
-  tabBar: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
-  tabBtn: { flex: 1, paddingVertical: 12, alignItems: 'center' },
+  muted: { color: '#697586', fontSize: 12 },
+  priceBig: { fontSize: 18, fontWeight: '800', color: '#14213D' },
+  scannerHero: { backgroundColor: '#14213D', borderRadius: 18, padding: 20, alignItems: 'center', gap: 10 },
+  scanFrameIcon: { width: 64, height: 64, borderRadius: 18, backgroundColor: 'rgba(255,138,0,0.2)', justifyContent: 'center', alignItems: 'center', borderWidth: 2, borderColor: '#FF8A00' },
+  scanFrameText: { color: '#FF8A00', fontWeight: '800', fontSize: 14 },
+  scannerHeroTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '800' },
+  scannerHeroSub: { color: '#CBD5E1', fontSize: 12, textAlign: 'center' },
+  foundBox: { backgroundColor: '#E6F4EE', borderRadius: 10, padding: 10 },
+  foundTitle: { color: '#14213D', fontWeight: '800', fontSize: 15 },
+  input: { borderWidth: 1, borderColor: '#CBD5E1', backgroundColor: '#F8FAFC', borderRadius: 10, padding: 11, fontSize: 14, color: '#182230' },
+  primaryBtn: { backgroundColor: '#14213D', paddingHorizontal: 14, paddingVertical: 11, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  accentBtn: { backgroundColor: '#FF8A00', paddingHorizontal: 16, paddingVertical: 12, borderRadius: 10, alignItems: 'center', justifyContent: 'center', width: '100%' },
+  successBtn: { backgroundColor: '#16865C', paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
+  dangerBtn: { backgroundColor: '#D64545', paddingVertical: 10, borderRadius: 10, alignItems: 'center' },
+  btnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
+  rowGap: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  pill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
+  pillText: { fontSize: 10, fontWeight: '800' },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0' },
+  chipActive: { backgroundColor: '#14213D', borderColor: '#14213D' },
+  chipText: { fontSize: 12, fontWeight: '600', color: '#475569' },
+  chipTextActive: { color: '#FFFFFF' },
+  qtyRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  qtyBtn: { width: 34, height: 34, borderRadius: 10, backgroundColor: '#F1F5F9', justifyContent: 'center', alignItems: 'center' },
+  qtyBtnText: { fontWeight: '800', color: '#14213D', fontSize: 13 },
+  qtyText: { fontWeight: '700', color: '#182230', fontSize: 13 },
+  offerCompareRow: { flexDirection: 'row', gap: 8 },
+  offerBox: { flex: 1, backgroundColor: '#F4F6FA', borderRadius: 10, padding: 10 },
+  offerAmt: { fontSize: 16, fontWeight: '800', color: '#14213D', marginTop: 2 },
+  emptyCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 28, alignItems: 'center', borderWidth: 1, borderColor: '#E5EAF2', gap: 4 },
+  emptyTitle: { fontSize: 16, fontWeight: '700', color: '#14213D' },
+  cameraContainer: { flex: 1, backgroundColor: '#000000' },
+  camera: { flex: 1 },
+  cameraOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, justifyContent: 'space-between', alignItems: 'center', paddingVertical: 60 },
+  cameraHint: { color: '#FFFFFF', fontWeight: '700', fontSize: 15, backgroundColor: 'rgba(20,33,61,0.75)', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
+  reticle: { width: 260, height: 150, borderWidth: 3, borderColor: '#FF8A00', borderRadius: 16 },
+  cameraCloseBtn: { backgroundColor: '#D64545', paddingHorizontal: 28, paddingVertical: 14, borderRadius: 28 },
+  tabBar: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#E5EAF2', backgroundColor: '#FFFFFF', paddingBottom: 6, paddingTop: 6 },
+  tabBtn: { flex: 1, alignItems: 'center', gap: 3 },
+  tabDot: { width: 18, height: 3, borderRadius: 2, backgroundColor: 'transparent' },
+  tabDotActive: { backgroundColor: '#FF8A00' },
   tabText: { fontSize: 11, fontWeight: '600', color: '#697586' },
-  tabActive: { color: '#FF8A00', fontWeight: '700' },
+  tabActive: { color: '#14213D', fontWeight: '800' },
 });

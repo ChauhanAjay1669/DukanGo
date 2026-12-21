@@ -329,9 +329,14 @@ export default function App() {
     <SafeAreaView style={styles.container}>
       <StatusBar style="light" />
       <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>DukaanGo</Text>
-          <Text style={styles.subtitle}>Har Dukaan, Ab Online!</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={styles.brandBadge}>
+            <Text style={styles.brandBadgeText}>DG</Text>
+          </View>
+          <View>
+            <Text style={styles.title}>DukaanGo</Text>
+            <Text style={styles.subtitle}>Har Dukaan, Ab Online!</Text>
+          </View>
         </View>
         <TouchableOpacity style={styles.gpsBtn} onPress={handleUseGps}>
           <Text style={styles.gpsText}>{coords.label}</Text>
@@ -344,16 +349,19 @@ export default function App() {
 
         {tab === 'home' && (
           <>
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Compare Nearby Shop Prices</Text>
+            <View style={styles.heroCard}>
+              <Text style={styles.heroEyebrow}>HYPERLOCAL PRICE COMPARISON</Text>
+              <Text style={styles.heroHeading}>Compare Nearby Shop Prices</Text>
+              <Text style={styles.heroSub}>Check real-time shelf stock, bargain prices & pickup free.</Text>
               <TextInput
-                style={styles.input}
-                placeholder="Search Amul Taaza Milk, Atta..."
+                style={styles.heroInput}
+                placeholder="Search Amul Taaza Milk, Atta, Rice..."
+                placeholderTextColor="#94A3B8"
                 value={query}
                 onChangeText={setQuery}
               />
               <TouchableOpacity style={styles.accentBtn} onPress={handleCompare}>
-                <Text style={styles.btnText}>Compare Prices</Text>
+                <Text style={styles.btnText}>Compare Nearby Prices</Text>
               </TouchableOpacity>
             </View>
 
@@ -663,9 +671,16 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F7F8FA' },
-  header: { backgroundColor: '#14213D', padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  title: { color: '#FFFFFF', fontSize: 20, fontWeight: '700' },
+  container: { flex: 1, backgroundColor: '#F4F6FA' },
+  header: { backgroundColor: '#14213D', paddingHorizontal: 16, paddingVertical: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  brandBadge: { width: 38, height: 38, borderRadius: 11, backgroundColor: '#FF8A00', justifyContent: 'center', alignItems: 'center' },
+  brandBadgeText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
+  heroCard: { backgroundColor: '#14213D', borderRadius: 18, padding: 18, gap: 8 },
+  heroEyebrow: { color: '#FF8A00', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
+  heroHeading: { color: '#FFFFFF', fontSize: 21, fontWeight: '800' },
+  heroSub: { color: '#CBD5E1', fontSize: 12, marginBottom: 4 },
+  heroInput: { backgroundColor: '#FFFFFF', borderRadius: 10, padding: 11, fontSize: 14, color: '#182230' },
+  title: { color: '#FFFFFF', fontSize: 19, fontWeight: '800' },
   subtitle: { color: '#CBD5E1', fontSize: 11 },
   gpsBtn: { backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
   gpsText: { color: '#FF8A00', fontSize: 12, fontWeight: '600' },
