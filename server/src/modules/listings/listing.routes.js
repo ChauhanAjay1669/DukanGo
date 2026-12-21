@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { UNITS, USER_ROLES } from '@dukaango/shared-constants';
+import { VendorListing } from '../../models/VendorListing.js';
 import { authenticate, authorizeRoles } from '../../middleware/auth.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
 import * as listingService from './listing.service.js';
@@ -57,6 +58,19 @@ const bulkSchema = z.object({
 const router = Router();
 
 router.use(authenticate, authorizeRoles(USER_ROLES.VENDOR, USER_ROLES.ADMIN));
+
+router.get(
+  '/admin/all',
+  authorizeRoles(USER_ROLES.ADMIN),
+  asyncHandler(async (_req, res) => {
+    const listings = await VendorListing.find()
+      .populate('shopId', 'name')
+      .populate('productId', 'name brand packageSize unit barcode')
+      .sort({ updatedAt: -1 })
+      .limit(100);
+    res.status(200).json({ success: true, data: { listings } });
+  })
+);
 
 router.get(
   '/my-shop',

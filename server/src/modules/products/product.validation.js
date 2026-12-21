@@ -5,7 +5,8 @@ import { PRODUCT_STATUS, PRODUCT_VERIFICATION_STATUS } from '../../models/Produc
 export const createProductSchema = z.object({
   name: z.string().trim().min(2).max(160),
   brand: z.string().trim().max(80).default(''),
-  categoryId: z.string().min(1),
+  categoryId: z.string().optional(),
+  categoryName: z.string().trim().min(2).max(80).optional(),
   subcategoryId: z.string().optional().nullable(),
   variant: z.string().trim().max(80).default(''),
   packageSize: z.string().trim().min(1).max(40),

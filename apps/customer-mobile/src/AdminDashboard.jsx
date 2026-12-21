@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Modal,
   Platform,
   ScrollView,
   StatusBar,
@@ -9,6 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 
 const C = {
   headerBg: '#0F1B2D',
@@ -80,8 +82,22 @@ export default function AdminDashboard({ api, user, onLogout }) {
   const [overview, setOverview] = useState(null);
   const [shops, setShops] = useState([]);
   const [conflicts, setConflicts] = useState([]);
+  const [pendingBarcodes, setPendingBarcodes] = useState([]);
+  const [allListings, setAllListings] = useState([]);
+  const [priceEditMap, setPriceEditMap] = useState({});
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [permission, requestPermission] = useCameraPermissions();
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [scanLock, setScanLock] = useState(false);
+  const [adminBarcode, setAdminBarcode] = useState('');
+  const [adminProdForm, setAdminProdForm] = useState({
+    name: '',
+    brand: '',
+    categoryName: '',
+    packageSize: '500',
+    unit: 'gram',
+  });
   const [search, setSearch] = useState('');
   const [shopFilter, setShopFilter] = useState('ALL');
   const [orderFilter, setOrderFilter] = useState('ALL');
@@ -96,12 +112,14 @@ export default function AdminDashboard({ api, user, onLogout }) {
   async function loadAdmin() {
     setError('');
     try {
-      const [ov, sh, cf, ord, pr] = await Promise.all([
+      const [ov, sh, cf, pb, ord, pr, ls] = await Promise.all([
         api.get('/admin/overview'),
         api.get('/admin/shops'),
         api.get('/barcodes/conflicts'),
+        api.get('/barcodes/pending'),
         api.get('/orders'),
         api.get('/products?limit=25'),
+        api.get('/vendor-listings/admin/all'),
       ]);
       setOverview(ov);
       const sorted = [...(sh.shops || [])].sort((a, b) => {
@@ -111,8 +129,10 @@ export default function AdminDashboard({ api, user, onLogout }) {
       });
       setShops(sorted);
       setConflicts(cf.conflicts || []);
+      setPendingBarcodes(pb.pending || []);
       setOrders(ord.orders || []);
       setProducts(pr.products || []);
+      setAllListings(ls.listings || []);
     } catch (err) {
       setError(err.message);
     }
@@ -129,11 +149,69 @@ export default function AdminDashboard({ api, user, onLogout }) {
     }
   }
 
-  async function handleResolveBarcode(barcodeId) {
+  async function handleResolveBarcode(barcodeId, verificationStatus = 'VERIFIED') {
     setError('');
     try {
-      await api.post('/barcodes/verify', { barcodeId, verificationStatus: 'VERIFIED' });
-      setToast('Barcode verified & resolved');
+      await api.post('/barcodes/verify', { barcodeId, verificationStatus });
+      setToast(`Barcode ${verificationStatus}`);
+      await loadAdmin();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function openAdminScanner() {
+    if (!permission?.granted) {
+      const res = await requestPermission();
+      if (!res.granted) {
+        setError('Camera permission denied.');
+        return;
+      }
+    }
+    setScanLock(false);
+    setCameraOpen(true);
+  }
+
+  async function handleAdminScan({ data }) {
+    if (scanLock || !data) return;
+    setScanLock(true);
+    setCameraOpen(false);
+    setAdminBarcode(String(data));
+    setToast(`Scanned: ${data}`);
+  }
+
+  async function handleAdminAddProduct() {
+    if (!adminBarcode.trim() || !adminProdForm.name.trim() || !adminProdForm.categoryName.trim()) {
+      setError('Enter barcode, product name, and category name.');
+      return;
+    }
+    setError('');
+    try {
+      await api.post('/barcodes/register', {
+        barcode: adminBarcode.trim(),
+        ...adminProdForm,
+      });
+      setToast('Product & Category saved as VERIFIED!');
+      setAdminBarcode('');
+      setAdminProdForm({ name: '', brand: '', categoryName: '', packageSize: '500', unit: 'gram' });
+      await loadAdmin();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleAdminUpdatePrice(listingId) {
+    const rupees = Number(priceEditMap[listingId]);
+    if (!rupees || rupees <= 0) {
+      setError('Enter a valid price in ₹.');
+      return;
+    }
+    setError('');
+    try {
+      await api.patch(`/vendor-listings/${listingId}/price`, {
+        sellingPricePaise: Math.round(rupees * 100),
+      });
+      setToast(`Listing price updated to ₹${rupees}!`);
       await loadAdmin();
     } catch (err) {
       setError(err.message);
@@ -468,9 +546,131 @@ export default function AdminDashboard({ api, user, onLogout }) {
 
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
               <FilterChip label="All" count={products.length} active={barcodeFilter === 'ALL'} activeBg="#EEF2FF" activeFg={C.ink} onPress={() => setBarcodeFilter('ALL')} />
+              <FilterChip label="Pending Review" count={pendingBarcodes.length} active={barcodeFilter === 'PENDING'} activeBg={C.amberSoft} activeFg={C.amber} onPress={() => setBarcodeFilter('PENDING')} />
               <FilterChip label="Conflicts" count={conflicts.length} active={barcodeFilter === 'CONFLICTS'} activeBg={C.greenSoft} activeFg="#047857" onPress={() => setBarcodeFilter('CONFLICTS')} />
               <FilterChip label="Verified" count={products.length} active={barcodeFilter === 'VERIFIED'} activeBg={C.greenSoft} activeFg="#047857" onPress={() => setBarcodeFilter('VERIFIED')} />
             </ScrollView>
+
+            {/* Admin Scanner + Auto-Create Category Card */}
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>Admin Scanner & Auto-Create Category</Text>
+              <View style={styles.rowGap}>
+                <TextInput
+                  style={[styles.searchInput, { borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 10 }]}
+                  placeholder="Barcode (scan or type)"
+                  placeholderTextColor="#94A3B8"
+                  value={adminBarcode}
+                  onChangeText={setAdminBarcode}
+                />
+                <TouchableOpacity style={styles.smallBlueBtn} onPress={openAdminScanner}>
+                  <Text style={styles.btnWhite}>📷 Scan</Text>
+                </TouchableOpacity>
+              </View>
+              <TextInput
+                style={[styles.searchInput, { borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 10 }]}
+                placeholder="Product Name (e.g. Aashirvaad Atta)"
+                placeholderTextColor="#94A3B8"
+                value={adminProdForm.name}
+                onChangeText={(v) => setAdminProdForm({ ...adminProdForm, name: v })}
+              />
+              <View style={styles.rowGap}>
+                <TextInput
+                  style={[styles.searchInput, { borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 10 }]}
+                  placeholder="Brand"
+                  placeholderTextColor="#94A3B8"
+                  value={adminProdForm.brand}
+                  onChangeText={(v) => setAdminProdForm({ ...adminProdForm, brand: v })}
+                />
+                <TextInput
+                  style={[styles.searchInput, { borderWidth: 1, borderColor: C.border, borderRadius: 10, paddingHorizontal: 10 }]}
+                  placeholder="Category (auto-created!)"
+                  placeholderTextColor="#94A3B8"
+                  value={adminProdForm.categoryName}
+                  onChangeText={(v) => setAdminProdForm({ ...adminProdForm, categoryName: v })}
+                />
+              </View>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                {[
+                  ['250', 'gram'],
+                  ['500', 'gram'],
+                  ['1', 'kg'],
+                  ['5', 'kg'],
+                  ['500', 'ml'],
+                  ['1', 'litre'],
+                  ['1', 'piece'],
+                ].map(([sz, un]) => {
+                  const active = adminProdForm.packageSize === sz && adminProdForm.unit === un;
+                  return (
+                    <TouchableOpacity
+                      key={`${sz}-${un}`}
+                      style={[
+                        styles.filterChip,
+                        active && { backgroundColor: C.orangeSoft, borderColor: C.orange },
+                      ]}
+                      onPress={() => setAdminProdForm({ ...adminProdForm, packageSize: sz, unit: un })}
+                    >
+                      <Text style={styles.filterText}>{sz} {un}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+              <TouchableOpacity style={styles.approveBtn} onPress={handleAdminAddProduct}>
+                <Text style={styles.btnWhite}>✓ Save Product & Category (Verified)</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Pending Vendor Barcode Submissions */}
+            {pendingBarcodes.length > 0 && (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Pending Vendor Approvals ({pendingBarcodes.length})</Text>
+                {pendingBarcodes.map((b) => (
+                  <View key={b._id} style={[styles.verifiedRow, { flexDirection: 'column', alignItems: 'stretch', gap: 6 }]}>
+                    <View style={styles.rowBetween}>
+                      <Text style={styles.verifiedTitle}>
+                        {b.productId?.name} ({b.productId?.packageSize} {b.productId?.unit})
+                      </Text>
+                      <StatusPill status="PENDING" />
+                    </View>
+                    <Text style={styles.muted}>#{b.barcode} • {b.productId?.categoryId?.name || 'Category'}</Text>
+                    <View style={styles.rowGap}>
+                      <TouchableOpacity style={[styles.smallApproveBtn, { flex: 1, alignItems: 'center' }]} onPress={() => handleResolveBarcode(b._id, 'VERIFIED')}>
+                        <Text style={styles.btnWhite}>✓ Approve</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity style={[styles.rejectSolidBtn, { flex: 1 }]} onPress={() => handleResolveBarcode(b._id, 'REJECTED')}>
+                        <Text style={styles.btnWhite}>✕ Reject</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* Admin Price Editor across Vendor Listings */}
+            {allListings.length > 0 && (
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>Edit Shop Product Prices</Text>
+                {allListings.slice(0, 10).map((l) => (
+                  <View key={l._id} style={[styles.verifiedRow, { flexDirection: 'column', alignItems: 'stretch', gap: 6 }]}>
+                    <Text style={styles.verifiedTitle}>
+                      {l.productId?.name} ({l.productId?.packageSize} {l.productId?.unit}) — {l.shopId?.name}
+                    </Text>
+                    <View style={styles.rowGap}>
+                      <TextInput
+                        style={[styles.searchInput, { borderWidth: 1, borderColor: C.border, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 }]}
+                        placeholder={`Current ₹${l.sellingPricePaise / 100}`}
+                        placeholderTextColor="#94A3B8"
+                        keyboardType="numeric"
+                        value={priceEditMap[l._id] ?? ''}
+                        onChangeText={(v) => setPriceEditMap({ ...priceEditMap, [l._id]: v })}
+                      />
+                      <TouchableOpacity style={styles.smallBlueBtn} onPress={() => handleAdminUpdatePrice(l._id)}>
+                        <Text style={styles.btnWhite}>Save ₹</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                ))}
+              </View>
+            )}
 
             {conflicts.length === 0 ? (
               <View style={styles.allClearCard}>
@@ -588,6 +788,23 @@ export default function AdminDashboard({ api, user, onLogout }) {
           </TouchableOpacity>
         </View>
       ) : null}
+
+      {/* Admin Camera Scanner Modal */}
+      <Modal visible={cameraOpen} animationType="slide">
+        <View style={{ flex: 1, backgroundColor: '#000' }}>
+          <CameraView
+            style={{ flex: 1 }}
+            facing="back"
+            barcodeScannerSettings={{ barcodeTypes: ['ean13', 'ean8', 'upc_a', 'upc_e', 'code128'] }}
+            onBarcodeScanned={handleAdminScan}
+          />
+          <View style={{ position: 'absolute', bottom: 48, left: 0, right: 0, alignItems: 'center' }}>
+            <TouchableOpacity style={styles.rejectSolidBtn} onPress={() => setCameraOpen(false)}>
+              <Text style={styles.btnWhite}>  Close Camera  </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
 
       {/* Bottom Tab Bar matching Screenshots */}
       <View style={styles.bottomNav}>
@@ -791,3 +1008,4 @@ const styles = StyleSheet.create({
   navLabel: { fontSize: 10.5, fontWeight: '700', color: C.muted },
   navLabelActive: { color: C.orange, fontWeight: '900' },
 });
+

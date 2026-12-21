@@ -5,9 +5,28 @@ import { normalizeProductIdentity } from '../../utils/barcode.utils.js';
 import { USER_ROLES } from '@dukaango/shared-constants';
 
 export async function createCentralProduct(user, input) {
-  const category = await Category.findById(input.categoryId);
+  let category = null;
+  if (input.categoryId) {
+    try {
+      category = await Category.findById(input.categoryId);
+    } catch {
+      category = null;
+    }
+  }
+  if (!category && input.categoryName) {
+    const slug = input.categoryName
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    category = await Category.findOneAndUpdate(
+      { slug },
+      { $setOnInsert: { name: input.categoryName.trim(), slug, isActive: true } },
+      { upsert: true, new: true }
+    );
+  }
   if (!category) {
-    throw new AppError('Category not found', 404, 'CATEGORY_NOT_FOUND');
+    throw new AppError('Category not found. Provide categoryId or categoryName.', 404, 'CATEGORY_NOT_FOUND');
   }
 
   const identity = normalizeProductIdentity({
@@ -43,7 +62,7 @@ export async function createCentralProduct(user, input) {
     name: input.name.trim(),
     normalizedName: identity.normalizedName,
     brand: input.brand.trim(),
-    categoryId: input.categoryId,
+    categoryId: category._id,
     subcategoryId: input.subcategoryId || null,
     variant: input.variant.trim(),
     packageSize: input.packageSize.trim(),

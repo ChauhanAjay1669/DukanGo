@@ -10,7 +10,8 @@ const registerBarcodeSchema = z.object({
   shopId: z.string().optional(),
   name: z.string().trim().min(2).max(160),
   brand: z.string().trim().max(80).default(''),
-  categoryId: z.string().min(1),
+  categoryId: z.string().optional(),
+  categoryName: z.string().trim().min(2).max(80).optional(),
   subcategoryId: z.string().optional().nullable(),
   variant: z.string().trim().max(80).default(''),
   packageSize: z.string().trim().min(1).max(40),
@@ -43,6 +44,16 @@ router.get(
   asyncHandler(async (_req, res) => {
     const conflicts = await barcodeService.listBarcodeConflicts();
     res.status(200).json({ success: true, data: { conflicts } });
+  })
+);
+
+router.get(
+  '/pending',
+  authenticate,
+  authorizeRoles(USER_ROLES.ADMIN),
+  asyncHandler(async (_req, res) => {
+    const pending = await barcodeService.listPendingBarcodes();
+    res.status(200).json({ success: true, data: { pending } });
   })
 );
 

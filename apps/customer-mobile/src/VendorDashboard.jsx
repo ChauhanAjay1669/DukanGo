@@ -103,8 +103,24 @@ export default function VendorDashboard({ api, user, onLogout }) {
     categoryId: '',
   });
   const [priceForm, setPriceForm] = useState({ sellingRupees: '', stock: '20' });
+  const [priceEditMap, setPriceEditMap] = useState({});
   const [counterMap, setCounterMap] = useState({});
   const [stockFilter, setStockFilter] = useState('ALL');
+
+  const PACK_SIZES = [
+    ['100', 'gram'],
+    ['250', 'gram'],
+    ['500', 'gram'],
+    ['1', 'kg'],
+    ['2', 'kg'],
+    ['5', 'kg'],
+    ['250', 'ml'],
+    ['500', 'ml'],
+    ['1', 'litre'],
+    ['1', 'piece'],
+    ['1', 'packet'],
+    ['1', 'dozen'],
+  ];
 
   useEffect(() => {
     loadData();
@@ -296,6 +312,25 @@ export default function VendorDashboard({ api, user, onLogout }) {
     const next = Math.max(0, listing.stockQuantity + delta);
     try {
       await api.patch(`/vendor-listings/${listing._id}/stock`, { stockQuantity: next });
+      await loadData();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleUpdatePrice(listing) {
+    const raw = priceEditMap[listing._id];
+    const rupees = Number(raw);
+    if (!rupees || rupees <= 0) {
+      setError('Enter a valid price in ₹.');
+      return;
+    }
+    setError('');
+    try {
+      await api.patch(`/vendor-listings/${listing._id}/price`, {
+        sellingPricePaise: Math.round(rupees * 100),
+      });
+      setNotice(`Price updated to ₹${rupees}!`);
       await loadData();
     } catch (err) {
       setError(err.message);
@@ -538,6 +573,23 @@ export default function VendorDashboard({ api, user, onLogout }) {
                           <TextInput style={[styles.underlineInput, { flex: 1 }]} placeholder="Size (500)" placeholderTextColor="#94A3B8" value={prodForm.packageSize} onChangeText={(v) => setProdForm({ ...prodForm, packageSize: v })} />
                           <TextInput style={[styles.underlineInput, { flex: 1 }]} placeholder="Unit (ml/kg)" placeholderTextColor="#94A3B8" value={prodForm.unit} onChangeText={(v) => setProdForm({ ...prodForm, unit: v })} />
                         </View>
+                        <Text style={styles.muted}>Quick Pack Size:</Text>
+                        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+                          {PACK_SIZES.map(([sz, un]) => {
+                            const selected = prodForm.packageSize === sz && prodForm.unit === un;
+                            return (
+                              <TouchableOpacity
+                                key={`${sz}-${un}`}
+                                style={[styles.chip, selected && styles.chipActive]}
+                                onPress={() => setProdForm({ ...prodForm, packageSize: sz, unit: un })}
+                              >
+                                <Text style={[styles.chipText, selected && styles.chipTextActive]}>
+                                  {sz} {un}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </ScrollView>
                         {categories.length > 0 && (
                           <View style={styles.chipWrap}>
                             {categories.map((cat) => {
@@ -625,6 +677,19 @@ export default function VendorDashboard({ api, user, onLogout }) {
                             <Text style={styles.brandBtnText}>+5</Text>
                           </TouchableOpacity>
                         </View>
+                      </View>
+                      <View style={styles.rowGap}>
+                        <TextInput
+                          style={[styles.underlineInput, { flex: 1, marginBottom: 0 }]}
+                          placeholder={`New price (₹${l.sellingPricePaise / 100})`}
+                          placeholderTextColor="#94A3B8"
+                          keyboardType="numeric"
+                          value={priceEditMap[l._id] ?? ''}
+                          onChangeText={(v) => setPriceEditMap({ ...priceEditMap, [l._id]: v })}
+                        />
+                        <TouchableOpacity style={styles.brandSmallBtn} onPress={() => handleUpdatePrice(l)}>
+                          <Text style={styles.brandBtnText}>Save ₹</Text>
+                        </TouchableOpacity>
                       </View>
                     </View>
                   ))

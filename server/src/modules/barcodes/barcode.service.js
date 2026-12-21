@@ -171,6 +171,15 @@ export async function listBarcodeConflicts() {
     .sort({ updatedAt: -1 });
 }
 
+export async function listPendingBarcodes() {
+  return ProductBarcode.find({ verificationStatus: 'PENDING' })
+    .populate({
+      path: 'productId',
+      populate: { path: 'categoryId', select: 'name slug' },
+    })
+    .sort({ createdAt: -1 });
+}
+
 export async function verifyOrResolveBarcode({ barcodeId, verificationStatus }) {
   const record = await ProductBarcode.findById(barcodeId).populate('productId');
   if (!record) {
