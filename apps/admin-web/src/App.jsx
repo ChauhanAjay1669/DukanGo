@@ -41,8 +41,8 @@ export default function App() {
     setError('');
     try {
       const data = await api.post('/auth/login', loginForm);
-      if (data.user.role !== 'ADMIN') {
-        setError('Admin role required');
+      if (data.user.role !== 'ADMIN' && data.user.role !== 'SUPER_ADMIN') {
+        setError('Admin or Super Admin role required');
         return;
       }
       setAuth(data);

@@ -75,7 +75,11 @@ export function createApiClient({
     }
 
     if (!res.ok) {
-      const error = new Error(json?.error?.message || `Request failed with ${res.status}`);
+      const detailText = Array.isArray(json?.error?.details)
+        ? json.error.details.map((d) => `${d.path ? `${d.path}: ` : ''}${d.message}`).join(' • ')
+        : '';
+      const baseMsg = json?.error?.message || `Request failed with ${res.status}`;
+      const error = new Error(detailText ? `${baseMsg} — ${detailText}` : baseMsg);
       error.code = json?.error?.code || 'REQUEST_FAILED';
       error.status = res.status;
       error.details = json?.error?.details;

@@ -23,6 +23,12 @@ async function seed() {
     { upsert: true, new: true }
   );
 
+  await User.findOneAndUpdate(
+    { phone: '+919999999998' },
+    { name: 'DukaanGo Super Admin', phone: '+919999999998', passwordHash, role: 'SUPER_ADMIN', isPhoneVerified: true },
+    { upsert: true, new: true }
+  );
+
   const vendorA = await User.findOneAndUpdate(
     { phone: '+919876543210' },
     { name: 'Ramesh Gupta', phone: '+919876543210', passwordHash, role: 'VENDOR', isPhoneVerified: true },

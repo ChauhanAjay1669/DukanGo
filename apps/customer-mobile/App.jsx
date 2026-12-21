@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   Modal,
   SafeAreaView,
   ScrollView,
@@ -43,7 +44,26 @@ export default function App() {
 
   // Auth form
   const [authMode, setAuthMode] = useState('login');
-  const [authForm, setAuthForm] = useState({ name: '', phone: '', password: '' });
+  const [authForm, setAuthForm] = useState({ name: '', phone: '', password: '', role: 'CUSTOMER' });
+
+  // Animated Splash Screen (1.6s smooth launch)
+  const [showSplash, setShowSplash] = useState(true);
+  const splashScale = useRef(new Animated.Value(0.6)).current;
+  const splashOpacity = useRef(new Animated.Value(1)).current;
+  const logoOpacity = useRef(new Animated.Value(0)).current;
+  const taglineY = useRef(new Animated.Value(16)).current;
+
+  useEffect(() => {
+    Animated.sequence([
+      Animated.parallel([
+        Animated.spring(splashScale, { toValue: 1, friction: 6, tension: 80, useNativeDriver: true }),
+        Animated.timing(logoOpacity, { toValue: 1, duration: 450, useNativeDriver: true }),
+        Animated.timing(taglineY, { toValue: 0, duration: 500, useNativeDriver: true }),
+      ]),
+      Animated.delay(750),
+      Animated.timing(splashOpacity, { toValue: 0, duration: 350, useNativeDriver: true }),
+    ]).start(() => setShowSplash(false));
+  }, []);
 
   // Bargain modal
   const [bargainItem, setBargainItem] = useState(null);
@@ -248,13 +268,36 @@ export default function App() {
 
   async function handleAuth() {
     setErrorMsg('');
+    const digits = authForm.phone.replace(/\D/g, '');
+    if (authMode === 'register') {
+      if (authForm.name.trim().length < 2) {
+        setErrorMsg('Please enter your full name (at least 2 characters).');
+        return;
+      }
+      if (!/^[6-9]\d{9}$/.test(digits.slice(-10))) {
+        setErrorMsg('Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.');
+        return;
+      }
+      if (authForm.password.length < 8) {
+        setErrorMsg('Password must be at least 8 characters long.');
+        return;
+      }
+    }
     try {
       const data =
         authMode === 'login'
-          ? await api.post('/auth/login', { identifier: authForm.phone, password: authForm.password })
-          : await api.post('/auth/register', { ...authForm, role: 'CUSTOMER' });
+          ? await api.post('/auth/login', {
+              identifier: authForm.phone.trim(),
+              password: authForm.password,
+            })
+          : await api.post('/auth/register', {
+              name: authForm.name.trim(),
+              phone: digits.slice(-10),
+              password: authForm.password,
+              role: authForm.role,
+            });
       await saveAuth(data);
-      setStatusMsg(`Welcome, ${data.user.name}`);
+      setStatusMsg(`Welcome, ${data.user.name} (${data.user.role})`);
       setTab('home');
       await loadData();
     } catch (err) {
@@ -443,22 +486,51 @@ export default function App() {
             ) : (
               <>
                 {authMode === 'register' && (
-                  <TextInput
-                    style={styles.input}
-                    placeholder="Full Name"
-                    value={authForm.name}
-                    onChangeText={(v) => setAuthForm({ ...authForm, name: v })}
-                  />
+                  <>
+                    <TextInput
+                      style={styles.input}
+                      placeholder="Full Name (min 2 chars)"
+                      value={authForm.name}
+                      onChangeText={(v) => setAuthForm({ ...authForm, name: v })}
+                    />
+                    <Text style={styles.muted}>Select Account Type:</Text>
+                    <View style={styles.rowGap}>
+                      {[
+                        ['CUSTOMER', 'Customer'],
+                        ['VENDOR', 'Shopkeeper'],
+                        ['DELIVERY_PARTNER', 'Delivery'],
+                      ].map(([roleKey, roleLabel]) => (
+                        <TouchableOpacity
+                          key={roleKey}
+                          style={[
+                            authForm.role === roleKey ? styles.primaryBtn : styles.outlineBtn,
+                            { flex: 1, padding: 8 },
+                          ]}
+                          onPress={() => setAuthForm({ ...authForm, role: roleKey })}
+                        >
+                          <Text
+                            style={[
+                              authForm.role === roleKey ? styles.btnText : styles.outlineText,
+                              { fontSize: 11 },
+                            ]}
+                          >
+                            {roleLabel}
+                          </Text>
+                        </TouchableOpacity>
+                      ))}
+                    </View>
+                  </>
                 )}
                 <TextInput
                   style={styles.input}
-                  placeholder="10-digit Mobile"
+                  placeholder="10-digit Mobile (e.g. 9876543210)"
+                  keyboardType="phone-pad"
                   value={authForm.phone}
                   onChangeText={(v) => setAuthForm({ ...authForm, phone: v })}
                 />
                 <TextInput
                   style={styles.input}
-                  placeholder="Password"
+                  placeholder="Password (min 8 characters)"
                   secureTextEntry
                   value={authForm.password}
                   onChangeText={(v) => setAuthForm({ ...authForm, password: v })}
@@ -536,6 +608,36 @@ export default function App() {
           </View>
         </View>
       </Modal>
+
+      {/* Animated Launch Splash Overlay */}
+      {showSplash && (
+        <Animated.View style={[styles.splashOverlay, { opacity: splashOpacity }]}>
+          <Animated.View
+            style={[
+              styles.splashLogoBadge,
+              { opacity: logoOpacity, transform: [{ scale: splashScale }] },
+            ]}
+          >
+            <Text style={styles.splashLogoText}>DG</Text>
+          </Animated.View>
+          <Animated.Text
+            style={[
+              styles.splashTitle,
+              { opacity: logoOpacity, transform: [{ translateY: taglineY }] },
+            ]}
+          >
+            DukaanGo
+          </Animated.Text>
+          <Animated.Text
+            style={[
+              styles.splashTagline,
+              { opacity: logoOpacity, transform: [{ translateY: taglineY }] },
+            ]}
+          >
+            Har Dukaan, Ab Online!
+          </Animated.Text>
+        </Animated.View>
+      )}
     </SafeAreaView>
   );
 }
@@ -572,4 +674,9 @@ const styles = StyleSheet.create({
   tabTextActive: { color: '#FF8A00', fontWeight: '700' },
   modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 },
   modalCard: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16, gap: 10 },
+  splashOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: '#14213D', justifyContent: 'center', alignItems: 'center', zIndex: 99 },
+  splashLogoBadge: { width: 88, height: 88, borderRadius: 24, backgroundColor: '#FF8A00', justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
+  splashLogoText: { color: '#FFFFFF', fontSize: 36, fontWeight: '800', letterSpacing: 1 },
+  splashTitle: { color: '#FFFFFF', fontSize: 28, fontWeight: '800' },
+  splashTagline: { color: '#CBD5E1', fontSize: 13, marginTop: 4 },
 });

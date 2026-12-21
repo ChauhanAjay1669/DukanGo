@@ -7,6 +7,7 @@ export const USER_ROLES = Object.freeze({
   VENDOR: 'VENDOR',
   DELIVERY_PARTNER: 'DELIVERY_PARTNER',
   ADMIN: 'ADMIN',
+  SUPER_ADMIN: 'SUPER_ADMIN',
 });
 
 export const BUSINESS_MODELS = Object.freeze({
