@@ -23,6 +23,36 @@ import AuthScreen from './src/AuthScreen';
 const API_URL = process.env.EXPO_PUBLIC_API_URL || 'https://dukango.onrender.com';
 const AUTH_KEY = 'dukaango_customer_auth';
 
+const CATEGORY_GROUPS = [
+  {
+    title: 'Grocery & Kitchen',
+    items: [
+      { label: 'Vegetables\n& Fruits', q: 'Vegetables', emoji: '🥦' },
+      { label: 'Atta, Dal\n& Rice', q: 'Atta', emoji: '🌾' },
+      { label: 'Oil, Ghee\n& Masala', q: 'Oil', emoji: '🫙' },
+      { label: 'Dairy, Bread\n& Milk', q: 'Milk', emoji: '🥛' },
+    ],
+  },
+  {
+    title: 'Snacks & Drinks',
+    items: [
+      { label: 'Chips &\nNamkeens', q: 'Chips', emoji: '🍟' },
+      { label: 'Sweets &\nChocolates', q: 'Sweet', emoji: '🍫' },
+      { label: 'Drinks &\nJuices', q: 'Juice', emoji: '🧃' },
+      { label: 'Bakery &\nCakes', q: 'Bread', emoji: '🍞' },
+    ],
+  },
+  {
+    title: 'Household Essentials',
+    items: [
+      { label: 'Sugar &\nTea', q: 'Sugar', emoji: '☕' },
+      { label: 'Soap &\nWash', q: 'Soap', emoji: '🧼' },
+      { label: 'Cheese &\nPaneer', q: 'Paneer', emoji: '🧀' },
+      { label: 'Daily\nBasics', q: 'Rice', emoji: '🧺' },
+    ],
+  },
+];
+
 function formatRupees(paise) {
   return `₹${(Number(paise || 0) / 100).toFixed(2).replace(/\.00$/, '')}`;
 }
@@ -32,8 +62,8 @@ export default function App() {
   const authRef = useRef(auth);
   authRef.current = auth;
 
-  const [tab, setTab] = useState('home'); // home | cart | orders | auth
-  const [coords, setCoords] = useState({ lat: 22.7196, lng: 75.8577, label: 'Indore (Default)' });
+  const [tab, setTab] = useState('home'); // home | orders | categories | cart | auth
+  const [coords, setCoords] = useState({ lat: 22.7196, lng: 75.8577, label: 'Indore, MP' });
   const [query, setQuery] = useState('');
   const [nearbyShops, setNearbyShops] = useState([]);
   const [results, setResults] = useState([]);
@@ -47,37 +77,31 @@ export default function App() {
   const [statusMsg, setStatusMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Auth form
-  const [authMode, setAuthMode] = useState('login');
-  const [authForm, setAuthForm] = useState({ name: '', phone: '', password: '', role: 'CUSTOMER' });
-
-  // Animated Splash Screen (1.6s smooth launch)
+  // Splash animation
   const [showSplash, setShowSplash] = useState(true);
-  const splashScale = useRef(new Animated.Value(0.6)).current;
+  const splashScale = useRef(new Animated.Value(0.65)).current;
   const splashOpacity = useRef(new Animated.Value(1)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
-  const taglineY = useRef(new Animated.Value(16)).current;
+  const taglineY = useRef(new Animated.Value(14)).current;
+
+  // Modals
+  const [bargainItem, setBargainItem] = useState(null);
+  const [bargainQty, setBargainQty] = useState('1');
+  const [bargainPrice, setBargainPrice] = useState('');
+  const [shopView, setShopView] = useState(null);
+  const [shopListings, setShopListings] = useState([]);
 
   useEffect(() => {
     Animated.sequence([
       Animated.parallel([
         Animated.spring(splashScale, { toValue: 1, friction: 6, tension: 80, useNativeDriver: true }),
-        Animated.timing(logoOpacity, { toValue: 1, duration: 450, useNativeDriver: true }),
-        Animated.timing(taglineY, { toValue: 0, duration: 500, useNativeDriver: true }),
+        Animated.timing(logoOpacity, { toValue: 1, duration: 400, useNativeDriver: true }),
+        Animated.timing(taglineY, { toValue: 0, duration: 450, useNativeDriver: true }),
       ]),
-      Animated.delay(750),
-      Animated.timing(splashOpacity, { toValue: 0, duration: 350, useNativeDriver: true }),
+      Animated.delay(650),
+      Animated.timing(splashOpacity, { toValue: 0, duration: 300, useNativeDriver: true }),
     ]).start(() => setShowSplash(false));
   }, []);
-
-  // Bargain modal
-  const [bargainItem, setBargainItem] = useState(null);
-  const [bargainQty, setBargainQty] = useState('1');
-  const [bargainPrice, setBargainPrice] = useState('');
-
-  // Shop shelf modal
-  const [shopView, setShopView] = useState(null);
-  const [shopListings, setShopListings] = useState([]);
 
   async function saveAuth(next) {
     setAuthState(next);
@@ -90,6 +114,7 @@ export default function App() {
     setAuthState(empty);
     authRef.current = empty;
     await SecureStore.deleteItemAsync(AUTH_KEY);
+    setTab('home');
   }
 
   const api = useRef(
@@ -112,7 +137,7 @@ export default function App() {
           authRef.current = parsed;
         }
       } catch {
-        // Ignore storage read errors
+        // ignore storage errors
       }
       await loadData();
     })();
@@ -158,14 +183,22 @@ export default function App() {
     setStatusMsg('Location updated via GPS!');
   }
 
-  async function handleCompare() {
-    if (!query.trim()) return;
+  async function handleCompare(term) {
+    const q = (term !== undefined ? term : query).trim();
+    if (!q) return;
+    setQuery(q);
+    setTab('home');
     setErrorMsg('');
     try {
       const data = await api.get(
-        `/comparison/search?q=${encodeURIComponent(query)}&lat=${coords.lat}&lng=${coords.lng}&includeOutOfStock=true`
+        `/comparison/search?q=${encodeURIComponent(q)}&lat=${coords.lat}&lng=${coords.lng}&includeOutOfStock=true`
       );
       setResults(data.results || []);
+      if ((data.results || []).length === 0) {
+        setStatusMsg(`No nearby shop listings found for "${q}".`);
+      } else {
+        setStatusMsg('');
+      }
     } catch (err) {
       setErrorMsg(err.message);
     }
@@ -196,7 +229,7 @@ export default function App() {
       if (err.code === 'DIFFERENT_SHOP_IN_CART') {
         const data = await api.post('/cart/items', { listingId, quantity: 1, replaceCart: true });
         setCart(data.cart);
-        setStatusMsg('Cart switched to this shop!');
+        setStatusMsg('Cart updated with this shop!');
       } else {
         setErrorMsg(err.message);
       }
@@ -271,45 +304,6 @@ export default function App() {
     }
   }
 
-  async function handleAuth() {
-    setErrorMsg('');
-    const digits = authForm.phone.replace(/\D/g, '');
-    if (authMode === 'register') {
-      if (authForm.name.trim().length < 2) {
-        setErrorMsg('Please enter your full name (at least 2 characters).');
-        return;
-      }
-      if (!/^[6-9]\d{9}$/.test(digits.slice(-10))) {
-        setErrorMsg('Enter a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9.');
-        return;
-      }
-      if (authForm.password.length < 8) {
-        setErrorMsg('Password must be at least 8 characters long.');
-        return;
-      }
-    }
-    try {
-      const data =
-        authMode === 'login'
-          ? await api.post('/auth/login', {
-              identifier: authForm.phone.trim(),
-              password: authForm.password,
-            })
-          : await api.post('/auth/register', {
-              name: authForm.name.trim(),
-              phone: digits.slice(-10),
-              password: authForm.password,
-              role: authForm.role,
-            });
-      await saveAuth(data);
-      setStatusMsg(`Welcome, ${data.user.name} (${data.user.role})`);
-      setTab('home');
-      await loadData();
-    } catch (err) {
-      setErrorMsg(err.message);
-    }
-  }
-
   if (!showSplash && auth.user?.role === 'VENDOR') {
     return (
       <SafeAreaView style={styles.container}>
@@ -331,12 +325,12 @@ export default function App() {
   if (!showSplash && tab === 'auth' && !auth.user) {
     return (
       <View style={styles.container}>
-        <StatusBar style="light" />
+        <StatusBar style="dark" />
         <AuthScreen
           api={api}
           onAuthSuccess={async (data) => {
             await saveAuth(data);
-            setStatusMsg(`Welcome, ${data.user.name} (${data.user.role})`);
+            setStatusMsg(`Welcome, ${data.user.name}`);
             setTab('home');
             await loadData();
           }}
@@ -346,299 +340,327 @@ export default function App() {
     );
   }
 
+  const cartCount = cart.items?.reduce((s, i) => s + i.quantity, 0) || 0;
+
   return (
-    <SafeAreaView style={styles.container}>
+    <View style={styles.container}>
       <StatusBar style="light" />
-      <View style={styles.header}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <View style={styles.brandBadge}>
-            <Text style={styles.brandBadgeText}>DG</Text>
-          </View>
-          <View>
-            <Text style={styles.title}>DukaanGo</Text>
-            <Text style={styles.subtitle}>Har Dukaan, Ab Online!</Text>
-          </View>
+
+      {/* Bright Signature Teal Header (Blinkit-style layout, unique DukaanGo palette) */}
+      <View style={styles.topHeader}>
+        <View style={styles.headerRow}>
+          <TouchableOpacity onPress={handleUseGps} style={{ flex: 1 }}>
+            <Text style={styles.headerEyebrow}>DukaanGo nearby</Text>
+            <Text style={styles.headerEta}>Compare Live</Text>
+            <Text style={styles.headerAddr} numberOfLines={1}>
+              <Text style={{ fontWeight: '900' }}>HOME</Text> — {coords.label} ▾
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.profileCircle}
+            onPress={() => (auth.user ? clearAuth() : setTab('auth'))}
+          >
+            <Text style={styles.profileIcon}>{auth.user ? auth.user.name.slice(0, 1).toUpperCase() : '👤'}</Text>
+          </TouchableOpacity>
         </View>
-        <TouchableOpacity style={styles.gpsBtn} onPress={handleUseGps}>
-          <Text style={styles.gpsText}>{coords.label}</Text>
-        </TouchableOpacity>
+
+        <View style={styles.searchPill}>
+          <Text style={styles.searchIcon}>🔍</Text>
+          <TextInput
+            style={styles.searchInput}
+            placeholder='Search "milk", "atta", "rice"...'
+            placeholderTextColor="#94A3B8"
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={() => handleCompare()}
+            returnKeyType="search"
+          />
+          <TouchableOpacity style={styles.searchGoBtn} onPress={() => handleCompare()}>
+            <Text style={styles.searchGoText}>Go</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.body}>
-        {errorMsg ? <Text style={styles.errorText}>{errorMsg}</Text> : null}
-        {statusMsg ? <Text style={styles.notice}>{statusMsg}</Text> : null}
+      <ScrollView contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        {errorMsg ? (
+          <View style={styles.alertErr}><Text style={styles.errText}>{errorMsg}</Text></View>
+        ) : null}
+        {statusMsg ? (
+          <View style={styles.alertOk}><Text style={styles.okText}>{statusMsg}</Text></View>
+        ) : null}
 
         {tab === 'home' && (
           <>
-            <View style={styles.heroCard}>
-              <Text style={styles.heroEyebrow}>HYPERLOCAL PRICE COMPARISON</Text>
-              <Text style={styles.heroHeading}>Compare Nearby Shop Prices</Text>
-              <Text style={styles.heroSub}>Check real-time shelf stock, bargain prices & pickup free.</Text>
-              <TextInput
-                style={styles.heroInput}
-                placeholder="Search Amul Taaza Milk, Atta, Rice..."
-                placeholderTextColor="#94A3B8"
-                value={query}
-                onChangeText={setQuery}
-              />
-              <TouchableOpacity style={styles.accentBtn} onPress={handleCompare}>
-                <Text style={styles.btnText}>Compare Nearby Prices</Text>
-              </TouchableOpacity>
+            {/* Deep Emerald Promo Feature Strip (matching Screenshot #4 layout) */}
+            <View style={styles.promoStrip}>
+              <Text style={styles.promoTitle}>Local Price Savings</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                {[
+                  { title: 'Lowest\nPrice', emoji: '🏷️', bg: '#CCFBF1' },
+                  { title: 'Live Shelf\nStock', emoji: '📦', bg: '#FFEDD5' },
+                  { title: '₹0 Store\nPickup', emoji: '🏃', bg: '#E0F2FE' },
+                  { title: 'Direct\nBargain', emoji: '🤝', bg: '#FCE7F3' },
+                ].map((c) => (
+                  <View key={c.title} style={[styles.promoCard, { backgroundColor: c.bg }]}>
+                    <Text style={styles.promoCardTitle}>{c.title}</Text>
+                    <Text style={styles.promoCardEmoji}>{c.emoji}</Text>
+                  </View>
+                ))}
+              </ScrollView>
             </View>
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 2 }}>
-              {['Milk', 'Atta', 'Rice', 'Oil', 'Bread', 'Sugar', 'Paneer'].map((chip) => (
-                <TouchableOpacity
-                  key={chip}
-                  style={styles.quickChip}
-                  onPress={() => {
-                    setQuery(chip);
-                  }}
-                >
-                  <Text style={styles.quickChipText}>{chip}</Text>
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-
-            {results.map((item) => (
-              <View key={item.product._id} style={styles.card}>
-                <Text style={styles.cardTitle}>
-                  {item.product.name} ({item.product.packageSize} {item.product.unit})
-                </Text>
-                {item.offers.map((o) => (
-                  <View key={o.listingId} style={styles.offerBox}>
-                    <View style={styles.offerRow}>
-                      <Text style={styles.offerShop}>
-                        {o.shopName} ({o.distanceKm} km) · Stock: {o.stockQuantity}
-                      </Text>
-                      <Text style={styles.offerPrice}>{formatRupees(o.finalPayablePaise)}</Text>
-                    </View>
-                    {o.stockQuantity > 0 ? (
-                      <View style={styles.rowGap}>
-                        <TouchableOpacity
-                          style={[styles.primaryBtn, { flex: 1 }]}
-                          onPress={() => handleAddToCart(o.listingId)}
-                        >
-                          <Text style={styles.btnText}>Add</Text>
-                        </TouchableOpacity>
-                        <TouchableOpacity
-                          style={[styles.outlineBtn, { flex: 1 }]}
-                          onPress={() => {
-                            setBargainItem(o);
-                            setBargainPrice(String(Math.max(1, Math.floor(o.effectivePricePaise / 100) - 2)));
-                          }}
-                        >
-                          <Text style={styles.outlineText}>Bargain</Text>
-                        </TouchableOpacity>
-                      </View>
-                    ) : (
-                      <TouchableOpacity
-                        style={styles.outlineBtn}
-                        onPress={() => handleNotifyRestock(o.listingId)}
-                      >
-                        <Text style={styles.outlineText}>Out of Stock — Notify Me</Text>
-                      </TouchableOpacity>
-                    )}
+            {/* Price Comparison Results */}
+            {results.length > 0 && (
+              <View style={styles.sectionPad}>
+                <Text style={styles.sectionTitle}>Price Comparison Results</Text>
+                {results.map((item) => (
+                  <View key={item.product._id} style={styles.productGroup}>
+                    <Text style={styles.productHeading}>
+                      {item.product.name} ({item.product.packageSize} {item.product.unit})
+                    </Text>
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10 }}>
+                      {item.offers.map((o, idx) => (
+                        <View key={o.listingId} style={styles.productCard}>
+                          <View style={styles.productImgBox}>
+                            <Text style={{ fontSize: 34 }}>🛍️</Text>
+                            {idx === 0 && o.stockQuantity > 0 && (
+                              <View style={styles.bestBadge}>
+                                <Text style={styles.bestBadgeText}>LOWEST</Text>
+                              </View>
+                            )}
+                            {o.stockQuantity > 0 ? (
+                              <TouchableOpacity
+                                style={styles.addOutlineBtn}
+                                onPress={() => handleAddToCart(o.listingId)}
+                              >
+                                <Text style={styles.addOutlineText}>ADD</Text>
+                              </TouchableOpacity>
+                            ) : (
+                              <TouchableOpacity
+                                style={styles.notifyBtn}
+                                onPress={() => handleNotifyRestock(o.listingId)}
+                              >
+                                <Text style={styles.notifyText}>NOTIFY</Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                          <Text style={styles.prodName} numberOfLines={2}>{o.shopName}</Text>
+                          <Text style={styles.prodMeta}>⏱ {o.distanceKm} km · {o.stockQuantity} left</Text>
+                          <View style={styles.prodPriceRow}>
+                            <Text style={styles.prodPrice}>{formatRupees(o.finalPayablePaise)}</Text>
+                            {o.stockQuantity > 0 && (
+                              <TouchableOpacity
+                                onPress={() => {
+                                  setBargainItem(o);
+                                  setBargainPrice(String(Math.max(1, Math.floor(o.effectivePricePaise / 100) - 2)));
+                                }}
+                              >
+                                <Text style={styles.bargainLink}>Bargain</Text>
+                              </TouchableOpacity>
+                            )}
+                          </View>
+                        </View>
+                      ))}
+                    </ScrollView>
                   </View>
                 ))}
               </View>
-            ))}
+            )}
 
-            <Text style={styles.sectionTitle}>Nearby Approved Shops ({nearbyShops.length})</Text>
-            {nearbyShops.map((shop) => (
-              <TouchableOpacity key={shop._id} style={styles.card} onPress={() => handleOpenShop(shop)}>
-                <Text style={styles.cardTitle}>{shop.name}</Text>
-                <Text style={styles.muted}>
-                  {shop.address?.line1} · {shop.distanceKm} km · Tap to view shelf stock
-                </Text>
-              </TouchableOpacity>
-            ))}
+            {/* Grocery & Kitchen 4-column Grid */}
+            <View style={styles.sectionPad}>
+              <Text style={styles.sectionTitle}>Grocery & Kitchen</Text>
+              <View style={styles.catGrid}>
+                {CATEGORY_GROUPS[0].items.map((item) => (
+                  <TouchableOpacity key={item.q} style={styles.catItem} onPress={() => handleCompare(item.q)}>
+                    <View style={styles.catTile}>
+                      <Text style={styles.catEmoji}>{item.emoji}</Text>
+                    </View>
+                    <Text style={styles.catLabel}>{item.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            </View>
+
+            {/* Nearby Shops */}
+            <View style={styles.sectionPad}>
+              <Text style={styles.sectionTitle}>Nearby Approved Shops ({nearbyShops.length})</Text>
+              {nearbyShops.length === 0 ? (
+                <View style={styles.emptyCard}>
+                  <Text style={styles.muted}>No approved shops delivering to {coords.label} yet.</Text>
+                </View>
+              ) : (
+                nearbyShops.map((shop) => (
+                  <TouchableOpacity key={shop._id} style={styles.shopCard} onPress={() => handleOpenShop(shop)}>
+                    <View style={styles.shopAvatar}><Text style={{ fontSize: 22 }}>🏪</Text></View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.shopName}>{shop.name}</Text>
+                      <Text style={styles.muted}>{shop.address?.line1} · {shop.distanceKm} km</Text>
+                    </View>
+                    <View style={[styles.statusPill, { backgroundColor: shop.isOpenNow ? '#E6F4EE' : '#FDECEC' }]}>
+                      <Text style={{ fontSize: 10, fontWeight: '800', color: shop.isOpenNow ? '#16865C' : '#D64545' }}>
+                        {shop.isOpenNow ? 'OPEN' : 'CLOSED'}
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                ))
+              )}
+            </View>
           </>
         )}
 
-        {tab === 'cart' && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Your Cart</Text>
-            {cart.items?.length === 0 ? (
-              <Text style={styles.muted}>Your cart is empty.</Text>
-            ) : (
-              <>
-                {cart.items.map((item) => (
-                  <View key={item.itemId} style={styles.offerRow}>
-                    <Text>
-                      {item.product?.name} x {item.quantity}
-                    </Text>
-                    <Text style={styles.offerPrice}>{formatRupees(item.lineTotalPaise)}</Text>
-                  </View>
-                ))}
-                <View style={styles.rowGap}>
-                  <TouchableOpacity
-                    style={[
-                      deliveryMode === 'PLATFORM_DELIVERY' ? styles.primaryBtn : styles.outlineBtn,
-                      { flex: 1 },
-                    ]}
-                    onPress={() => setDeliveryMode('PLATFORM_DELIVERY')}
-                  >
-                    <Text style={deliveryMode === 'PLATFORM_DELIVERY' ? styles.btnText : styles.outlineText}>
-                      Home Delivery
-                    </Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity
-                    style={[
-                      deliveryMode === 'STORE_PICKUP' ? styles.primaryBtn : styles.outlineBtn,
-                      { flex: 1 },
-                    ]}
-                    onPress={() => setDeliveryMode('STORE_PICKUP')}
-                  >
-                    <Text style={deliveryMode === 'STORE_PICKUP' ? styles.btnText : styles.outlineText}>
-                      Store Pickup (₹0)
-                    </Text>
-                  </TouchableOpacity>
+        {tab === 'categories' && (
+          <View style={styles.sectionPad}>
+            {CATEGORY_GROUPS.map((group) => (
+              <View key={group.title} style={{ marginBottom: 16 }}>
+                <Text style={styles.sectionTitle}>{group.title}</Text>
+                <View style={styles.catGrid}>
+                  {group.items.map((item) => (
+                    <TouchableOpacity key={item.label} style={styles.catItem} onPress={() => handleCompare(item.q)}>
+                      <View style={styles.catTile}>
+                        <Text style={styles.catEmoji}>{item.emoji}</Text>
+                      </View>
+                      <Text style={styles.catLabel}>{item.label}</Text>
+                    </TouchableOpacity>
+                  ))}
                 </View>
-                <Text style={styles.cardTitle}>Total: {formatRupees(cart.totalPaise)}</Text>
-                <TouchableOpacity style={styles.accentBtn} onPress={handleCheckout}>
-                  <Text style={styles.btnText}>Place Order ({paymentMethod})</Text>
-                </TouchableOpacity>
-              </>
-            )}
+              </View>
+            ))}
           </View>
         )}
 
         {tab === 'orders' && (
-          <View style={{ gap: 10 }}>
-            <Text style={styles.sectionTitle}>My Orders ({orders.length})</Text>
-            {orders.map((o) => (
-              <View key={o._id} style={styles.card}>
-                <Text style={styles.cardTitle}>
-                  {o.orderNumber} · {o.status}
+          <View style={styles.sectionPad}>
+            {orders.length === 0 ? (
+              <View style={styles.emptyHero}>
+                <Text style={{ fontSize: 64 }}>🛒</Text>
+                <Text style={styles.emptyHeroTitle}>Reordering will be easy</Text>
+                <Text style={styles.emptyHeroSub}>
+                  Items you order will show up here so you can buy them again easily.
                 </Text>
-                <Text style={styles.muted}>
-                  {o.shopId?.name} · {formatRupees(o.totalPaise)} ({o.deliveryMode})
-                </Text>
+                <TouchableOpacity style={styles.primaryTealBtn} onPress={() => setTab('home')}>
+                  <Text style={styles.btnText}>Explore Nearby Shops</Text>
+                </TouchableOpacity>
               </View>
-            ))}
-            {offers.length > 0 && <Text style={styles.sectionTitle}>My Bargain Offers</Text>}
+            ) : (
+              orders.map((o) => (
+                <View key={o._id} style={styles.shopCard}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.shopName}>{o.orderNumber} · {o.status}</Text>
+                    <Text style={styles.muted}>{o.shopId?.name} · {o.deliveryMode?.replace('_', ' ')}</Text>
+                  </View>
+                  <Text style={styles.prodPrice}>{formatRupees(o.totalPaise)}</Text>
+                </View>
+              ))
+            )}
+            {offers.length > 0 && <Text style={[styles.sectionTitle, { marginTop: 14 }]}>My Bargain Offers</Text>}
             {offers.map((of) => (
-              <View key={of._id} style={styles.card}>
-                <Text style={styles.cardTitle}>
-                  {of.productId?.name} ({of.quantity}x) · {of.status}
-                </Text>
-                <Text style={styles.muted}>Proposed: {formatRupees(of.proposedUnitPricePaise)}</Text>
+              <View key={of._id} style={styles.shopCard}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.shopName}>{of.productId?.name} ({of.quantity}x)</Text>
+                  <Text style={styles.muted}>Offered {formatRupees(of.proposedUnitPricePaise)} · {of.status}</Text>
+                </View>
               </View>
             ))}
-            {alerts.length > 0 && <Text style={styles.sectionTitle}>Restock Alerts</Text>}
+            {alerts.length > 0 && <Text style={[styles.sectionTitle, { marginTop: 14 }]}>Restock Alerts</Text>}
             {alerts.map((al) => (
-              <View key={al._id} style={styles.card}>
-                <Text style={styles.cardTitle}>
-                  {al.productId?.name} · {al.status}
-                </Text>
+              <View key={al._id} style={styles.shopCard}>
+                <Text style={styles.shopName}>{al.productId?.name}</Text>
+                <Text style={styles.okText}>{al.status === 'NOTIFIED' ? 'Back in Stock!' : 'Waiting'}</Text>
               </View>
             ))}
           </View>
         )}
 
-        {tab === 'auth' && (
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>
-              {auth.user ? `Logged in: ${auth.user.name}` : authMode === 'login' ? 'Customer Login' : 'Register'}
-            </Text>
-            {auth.user ? (
-              <TouchableOpacity style={styles.primaryBtn} onPress={clearAuth}>
-                <Text style={styles.btnText}>Logout</Text>
-              </TouchableOpacity>
-            ) : (
-              <>
-                {authMode === 'register' && (
-                  <>
-                    <TextInput
-                      style={styles.input}
-                      placeholder="Full Name (min 2 chars)"
-                      value={authForm.name}
-                      onChangeText={(v) => setAuthForm({ ...authForm, name: v })}
-                    />
-                    <Text style={styles.muted}>Select Account Type:</Text>
-                    <View style={styles.rowGap}>
-                      {[
-                        ['CUSTOMER', 'Customer'],
-                        ['VENDOR', 'Shopkeeper'],
-                        ['DELIVERY_PARTNER', 'Delivery'],
-                      ].map(([roleKey, roleLabel]) => (
-                        <TouchableOpacity
-                          key={roleKey}
-                          style={[
-                            authForm.role === roleKey ? styles.primaryBtn : styles.outlineBtn,
-                            { flex: 1, padding: 8 },
-                          ]}
-                          onPress={() => setAuthForm({ ...authForm, role: roleKey })}
-                        >
-                          <Text
-                            style={[
-                              authForm.role === roleKey ? styles.btnText : styles.outlineText,
-                              { fontSize: 11 },
-                            ]}
-                          >
-                            {roleLabel}
-                          </Text>
-                        </TouchableOpacity>
-                      ))}
+        {tab === 'cart' && (
+          <View style={styles.sectionPad}>
+            <View style={styles.pickupHeroCard}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.pickupHeroTitle}>Store Pickup or Delivery</Text>
+                <Text style={styles.muted}>• Reserve live shelf stock online</Text>
+                <Text style={styles.muted}>• ₹0 delivery fee on Store Pickup</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+                  <TouchableOpacity
+                    style={[deliveryMode === 'STORE_PICKUP' ? styles.primaryTealBtn : styles.outlineTealBtn, { flex: 1 }]}
+                    onPress={() => setDeliveryMode('STORE_PICKUP')}
+                  >
+                    <Text style={deliveryMode === 'STORE_PICKUP' ? styles.btnText : styles.outlineTealText}>
+                      Pickup (₹0)
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[deliveryMode === 'PLATFORM_DELIVERY' ? styles.primaryTealBtn : styles.outlineTealBtn, { flex: 1 }]}
+                    onPress={() => setDeliveryMode('PLATFORM_DELIVERY')}
+                  >
+                    <Text style={deliveryMode === 'PLATFORM_DELIVERY' ? styles.btnText : styles.outlineTealText}>
+                      Delivery
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </View>
+
+            <View style={styles.cartCard}>
+              <Text style={styles.sectionTitle}>Your Cart ({cartCount})</Text>
+              {cart.items?.length === 0 ? (
+                <Text style={styles.muted}>Add items from any nearby shop to place an order.</Text>
+              ) : (
+                <>
+                  {cart.items.map((item) => (
+                    <View key={item.itemId} style={styles.billRow}>
+                      <Text style={{ flex: 1, color: '#0F172A', fontWeight: '600' }}>
+                        {item.product?.name} × {item.quantity}
+                      </Text>
+                      <Text style={styles.prodPrice}>{formatRupees(item.lineTotalPaise)}</Text>
                     </View>
-                  </>
-                )}
-                <TextInput
-                  style={styles.input}
-                  placeholder="10-digit Mobile (e.g. 9876543210)"
-                  keyboardType="phone-pad"
-                  value={authForm.phone}
-                  onChangeText={(v) => setAuthForm({ ...authForm, phone: v })}
-                />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Password (min 8 characters)"
-                  secureTextEntry
-                  value={authForm.password}
-                  onChangeText={(v) => setAuthForm({ ...authForm, password: v })}
-                />
-                <TouchableOpacity style={styles.accentBtn} onPress={handleAuth}>
-                  <Text style={styles.btnText}>{authMode === 'login' ? 'Login' : 'Register'}</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}>
-                  <Text style={styles.linkText}>
-                    {authMode === 'login' ? 'New here? Register' : 'Already have an account? Login'}
-                  </Text>
-                </TouchableOpacity>
-              </>
-            )}
+                  ))}
+                  <View style={styles.divider} />
+                  <View style={styles.billRow}>
+                    <Text style={styles.sectionTitle}>Total Payable</Text>
+                    <Text style={[styles.prodPrice, { fontSize: 18 }]}>{formatRupees(cart.totalPaise)}</Text>
+                  </View>
+                  <TouchableOpacity style={styles.primaryTealBtn} onPress={handleCheckout}>
+                    <Text style={styles.btnText}>Place Order ({paymentMethod})</Text>
+                  </TouchableOpacity>
+                </>
+              )}
+            </View>
           </View>
         )}
       </ScrollView>
 
-      {/* Bottom Navigation */}
-      <View style={styles.tabBar}>
+      {/* Clean Bottom Navigation Bar with active top indicator line */}
+      <View style={styles.bottomNav}>
         {[
-          ['home', 'Compare'],
-          ['cart', `Cart (${cart.items?.length || 0})`],
-          ['orders', 'Orders'],
-          ['auth', auth.user ? 'Account' : 'Login'],
-        ].map(([key, label]) => (
-          <TouchableOpacity key={key} style={styles.tabBtn} onPress={() => setTab(key)}>
-            <Text style={[styles.tabText, tab === key && styles.tabTextActive]}>{label}</Text>
-          </TouchableOpacity>
-        ))}
+          ['home', '🏠', 'Home'],
+          ['orders', '🛍️', 'Orders'],
+          ['categories', '▦', 'Categories'],
+          ['cart', '🛒', cartCount > 0 ? `Cart (${cartCount})` : 'Cart'],
+        ].map(([key, icon, label]) => {
+          const active = tab === key;
+          return (
+            <TouchableOpacity key={key} style={styles.navItem} onPress={() => setTab(key)}>
+              <View style={[styles.navTopLine, active && styles.navTopLineActive]} />
+              <Text style={styles.navIcon}>{icon}</Text>
+              <Text style={[styles.navLabel, active && styles.navLabelActive]}>{label}</Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       {/* Bargain Modal */}
       <Modal visible={Boolean(bargainItem)} transparent animationType="fade">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.cardTitle}>Make an Offer — {bargainItem?.shopName}</Text>
-            <TextInput style={styles.input} value={bargainQty} onChangeText={setBargainQty} placeholder="Qty" />
-            <TextInput style={styles.input} value={bargainPrice} onChangeText={setBargainPrice} placeholder="Offer ₹/unit" />
-            <View style={styles.rowGap}>
-              <TouchableOpacity style={[styles.accentBtn, { flex: 1 }]} onPress={handleSubmitBargain}>
+            <Text style={styles.sectionTitle}>Make an Offer — {bargainItem?.shopName}</Text>
+            <TextInput style={styles.modalInput} value={bargainQty} onChangeText={setBargainQty} placeholder="Quantity" keyboardType="number-pad" />
+            <TextInput style={styles.modalInput} value={bargainPrice} onChangeText={setBargainPrice} placeholder="Offer ₹ / unit" keyboardType="numeric" />
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TouchableOpacity style={[styles.primaryTealBtn, { flex: 1 }]} onPress={handleSubmitBargain}>
                 <Text style={styles.btnText}>Send Offer</Text>
               </TouchableOpacity>
-              <TouchableOpacity style={styles.outlineBtn} onPress={() => setBargainItem(null)}>
-                <Text style={styles.outlineText}>Cancel</Text>
+              <TouchableOpacity style={styles.outlineTealBtn} onPress={() => setBargainItem(null)}>
+                <Text style={styles.outlineTealText}>Cancel</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -649,108 +671,124 @@ export default function App() {
       <Modal visible={Boolean(shopView)} transparent animationType="slide">
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
-            <Text style={styles.cardTitle}>{shopView?.name} — Shelf Stock</Text>
+            <Text style={styles.sectionTitle}>{shopView?.name} — Shelf Stock</Text>
             <ScrollView style={{ maxHeight: 300 }}>
               {shopListings.map((l) => (
-                <View key={l._id} style={styles.offerRow}>
-                  <Text style={{ flex: 1 }}>
+                <View key={l._id} style={styles.billRow}>
+                  <Text style={{ flex: 1, fontWeight: '600', color: '#0F172A' }}>
                     {l.productId?.name} ({l.stockQuantity} left)
                   </Text>
-                  <TouchableOpacity
-                    style={styles.primaryBtn}
-                    onPress={() => handleAddToCart(l._id)}
-                  >
-                    <Text style={styles.btnText}>Add</Text>
+                  <TouchableOpacity style={styles.addOutlineBtnStatic} onPress={() => handleAddToCart(l._id)}>
+                    <Text style={styles.addOutlineText}>ADD</Text>
                   </TouchableOpacity>
                 </View>
               ))}
             </ScrollView>
-            <TouchableOpacity style={styles.outlineBtn} onPress={() => setShopView(null)}>
-              <Text style={styles.outlineText}>Close</Text>
+            <TouchableOpacity style={styles.outlineTealBtn} onPress={() => setShopView(null)}>
+              <Text style={styles.outlineTealText}>Close</Text>
             </TouchableOpacity>
           </View>
         </View>
       </Modal>
 
-      {/* Animated Launch Splash Overlay */}
+      {/* Animated Launch Splash */}
       {showSplash && (
         <Animated.View style={[styles.splashOverlay, { opacity: splashOpacity }]}>
-          <Animated.View
-            style={[
-              styles.splashLogoBadge,
-              { opacity: logoOpacity, transform: [{ scale: splashScale }] },
-            ]}
-          >
-            <Text style={styles.splashLogoText}>DG</Text>
+          <Animated.View style={[styles.splashBadge, { opacity: logoOpacity, transform: [{ scale: splashScale }] }]}>
+            <Text style={styles.splashBadgeText}>DG</Text>
           </Animated.View>
-          <Animated.Text
-            style={[
-              styles.splashTitle,
-              { opacity: logoOpacity, transform: [{ translateY: taglineY }] },
-            ]}
-          >
+          <Animated.Text style={[styles.splashTitle, { opacity: logoOpacity, transform: [{ translateY: taglineY }] }]}>
             DukaanGo
           </Animated.Text>
-          <Animated.Text
-            style={[
-              styles.splashTagline,
-              { opacity: logoOpacity, transform: [{ translateY: taglineY }] },
-            ]}
-          >
+          <Animated.Text style={[styles.splashTagline, { opacity: logoOpacity, transform: [{ translateY: taglineY }] }]}>
             Har Dukaan, Ab Online!
           </Animated.Text>
         </Animated.View>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
 const TOP_PAD = Platform.OS === 'android' ? (RNStatusBar.currentHeight || 24) + 10 : 14;
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#F4F6FA' },
-  header: { backgroundColor: '#14213D', paddingTop: TOP_PAD, paddingHorizontal: 16, paddingBottom: 14, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  quickChip: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#E2E8F0', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, elevation: 1 },
-  quickChipText: { color: '#14213D', fontWeight: '700', fontSize: 12 },
-  brandBadge: { width: 38, height: 38, borderRadius: 11, backgroundColor: '#FF8A00', justifyContent: 'center', alignItems: 'center' },
-  brandBadgeText: { color: '#FFFFFF', fontWeight: '800', fontSize: 15 },
-  heroCard: { backgroundColor: '#14213D', borderRadius: 18, padding: 18, gap: 8 },
-  heroEyebrow: { color: '#FF8A00', fontSize: 10, fontWeight: '800', letterSpacing: 1 },
-  heroHeading: { color: '#FFFFFF', fontSize: 21, fontWeight: '800' },
-  heroSub: { color: '#CBD5E1', fontSize: 12, marginBottom: 4 },
-  heroInput: { backgroundColor: '#FFFFFF', borderRadius: 10, padding: 11, fontSize: 14, color: '#182230' },
-  title: { color: '#FFFFFF', fontSize: 19, fontWeight: '800' },
-  subtitle: { color: '#CBD5E1', fontSize: 11 },
-  gpsBtn: { backgroundColor: 'rgba(255,255,255,0.14)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 8 },
-  gpsText: { color: '#FF8A00', fontSize: 12, fontWeight: '600' },
-  body: { padding: 14, gap: 12, paddingBottom: 24 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', color: '#14213D', marginTop: 6 },
-  notice: { color: '#16865C', fontWeight: '600' },
-  errorText: { color: '#D64545', fontWeight: '600' },
-  muted: { color: '#697586', fontSize: 12 },
-  card: { backgroundColor: '#FFFFFF', borderRadius: 12, padding: 14, borderWidth: 1, borderColor: '#E2E8F0', gap: 8 },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: '#14213D' },
-  input: { borderWidth: 1, borderColor: '#CBD5E1', borderRadius: 8, padding: 10, fontSize: 14 },
-  primaryBtn: { backgroundColor: '#14213D', padding: 10, borderRadius: 8, alignItems: 'center' },
-  accentBtn: { backgroundColor: '#FF8A00', padding: 12, borderRadius: 8, alignItems: 'center' },
-  outlineBtn: { borderWidth: 1, borderColor: '#FF8A00', padding: 10, borderRadius: 8, alignItems: 'center' },
-  btnText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
-  outlineText: { color: '#FF8A00', fontWeight: '700', fontSize: 13 },
-  offerBox: { borderTopWidth: 1, borderTopColor: '#F1F5F9', paddingTop: 8, gap: 6 },
-  offerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4 },
-  offerShop: { color: '#182230', fontSize: 13, flex: 1 },
-  offerPrice: { color: '#16865C', fontWeight: '700', fontSize: 14 },
-  rowGap: { flexDirection: 'row', gap: 8 },
-  linkText: { color: '#14213D', textAlign: 'center', fontSize: 12, textDecorationLine: 'underline', marginTop: 4 },
-  tabBar: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#E2E8F0', backgroundColor: '#FFFFFF' },
-  tabBtn: { flex: 1, paddingVertical: 12, alignItems: 'center' },
-  tabText: { fontSize: 12, fontWeight: '600', color: '#697586' },
-  tabTextActive: { color: '#FF8A00', fontWeight: '700' },
-  modalBackdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'center', padding: 16 },
-  modalCard: { backgroundColor: '#FFFFFF', borderRadius: 14, padding: 16, gap: 10 },
-  splashOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: '#14213D', justifyContent: 'center', alignItems: 'center', zIndex: 99 },
-  splashLogoBadge: { width: 88, height: 88, borderRadius: 24, backgroundColor: '#FF8A00', justifyContent: 'center', alignItems: 'center', marginBottom: 16 },
-  splashLogoText: { color: '#FFFFFF', fontSize: 36, fontWeight: '800', letterSpacing: 1 },
-  splashTitle: { color: '#FFFFFF', fontSize: 28, fontWeight: '800' },
-  splashTagline: { color: '#CBD5E1', fontSize: 13, marginTop: 4 },
+  container: { flex: 1, backgroundColor: '#FFFFFF' },
+  topHeader: { backgroundColor: '#0F766E', paddingTop: TOP_PAD, paddingHorizontal: 14, paddingBottom: 14, gap: 10 },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  headerEyebrow: { color: '#CCFBF1', fontSize: 11, fontWeight: '700' },
+  headerEta: { color: '#FFFFFF', fontSize: 22, fontWeight: '900', letterSpacing: -0.3 },
+  headerAddr: { color: '#E6FFFA', fontSize: 12.5, marginTop: 1 },
+  profileCircle: { width: 38, height: 38, borderRadius: 19, backgroundColor: '#FFFFFF', justifyContent: 'center', alignItems: 'center', elevation: 2 },
+  profileIcon: { fontSize: 16, fontWeight: '800', color: '#0F766E' },
+  searchPill: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#FFFFFF', borderRadius: 14, paddingHorizontal: 12, paddingVertical: 4, elevation: 2 },
+  searchIcon: { fontSize: 15, marginRight: 6 },
+  searchInput: { flex: 1, paddingVertical: 8, fontSize: 14, color: '#0F172A' },
+  searchGoBtn: { backgroundColor: '#F97316', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 10 },
+  searchGoText: { color: '#FFFFFF', fontWeight: '800', fontSize: 12 },
+  body: { paddingBottom: 24 },
+  alertErr: { margin: 14, backgroundColor: '#FEF2F2', borderRadius: 10, padding: 10 },
+  errText: { color: '#DC2626', fontWeight: '600', fontSize: 12.5 },
+  alertOk: { margin: 14, backgroundColor: '#F0FDFA', borderRadius: 10, padding: 10 },
+  okText: { color: '#0F766E', fontWeight: '700', fontSize: 12.5 },
+  promoStrip: { backgroundColor: '#115E59', paddingVertical: 14, paddingHorizontal: 14, gap: 10 },
+  promoTitle: { color: '#FFFFFF', fontSize: 18, fontWeight: '900', textAlign: 'center' },
+  promoCard: { width: 96, height: 106, borderRadius: 16, padding: 10, justifyContent: 'space-between', alignItems: 'center' },
+  promoCardTitle: { fontSize: 11.5, fontWeight: '800', color: '#0F172A', textAlign: 'center' },
+  promoCardEmoji: { fontSize: 30 },
+  sectionPad: { paddingHorizontal: 14, paddingTop: 16, gap: 10 },
+  sectionTitle: { fontSize: 17, fontWeight: '900', color: '#0F172A' },
+  catGrid: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8, gap: 8 },
+  catItem: { flex: 1, alignItems: 'center', gap: 5 },
+  catTile: { width: '100%', aspectRatio: 1, backgroundColor: '#F0FDFA', borderRadius: 16, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#CCFBF1' },
+  catEmoji: { fontSize: 28 },
+  catLabel: { fontSize: 10.5, fontWeight: '700', color: '#0F172A', textAlign: 'center', lineHeight: 13 },
+  productGroup: { gap: 8, marginTop: 6 },
+  productHeading: { fontSize: 14, fontWeight: '800', color: '#0F766E' },
+  productCard: { width: 136, backgroundColor: '#FFFFFF', borderRadius: 14, gap: 3 },
+  productImgBox: { height: 118, backgroundColor: '#F8FAFC', borderRadius: 14, borderWidth: 1, borderColor: '#E2E8F0', justifyContent: 'center', alignItems: 'center' },
+  bestBadge: { position: 'absolute', top: 6, left: 6, backgroundColor: '#F97316', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6 },
+  bestBadgeText: { color: '#FFFFFF', fontSize: 8.5, fontWeight: '900' },
+  addOutlineBtn: { position: 'absolute', bottom: -8, right: 6, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#0F766E', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 4, elevation: 2 },
+  addOutlineBtnStatic: { backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#0F766E', borderRadius: 8, paddingHorizontal: 12, paddingVertical: 4 },
+  addOutlineText: { color: '#0F766E', fontSize: 11, fontWeight: '900' },
+  notifyBtn: { position: 'absolute', bottom: -8, right: 6, backgroundColor: '#FFFFFF', borderWidth: 1.5, borderColor: '#F97316', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  notifyText: { color: '#F97316', fontSize: 9.5, fontWeight: '900' },
+  prodName: { fontSize: 12, fontWeight: '700', color: '#0F172A', marginTop: 10 },
+  prodMeta: { fontSize: 10.5, color: '#64748B', fontWeight: '600' },
+  prodPriceRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  prodPrice: { fontSize: 15, fontWeight: '900', color: '#0F172A' },
+  bargainLink: { fontSize: 11, fontWeight: '800', color: '#F97316' },
+  shopCard: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, borderWidth: 1, borderColor: '#E2E8F0', elevation: 1 },
+  shopAvatar: { width: 44, height: 44, borderRadius: 12, backgroundColor: '#F0FDFA', justifyContent: 'center', alignItems: 'center' },
+  shopName: { fontSize: 14, fontWeight: '800', color: '#0F172A' },
+  statusPill: { paddingHorizontal: 9, paddingVertical: 4, borderRadius: 12 },
+  muted: { color: '#64748B', fontSize: 12 },
+  emptyCard: { backgroundColor: '#F8FAFC', borderRadius: 14, padding: 20, alignItems: 'center' },
+  emptyHero: { alignItems: 'center', paddingVertical: 38, paddingHorizontal: 20, gap: 10 },
+  emptyHeroTitle: { fontSize: 20, fontWeight: '900', color: '#0F172A' },
+  emptyHeroSub: { fontSize: 13, color: '#64748B', textAlign: 'center', lineHeight: 19 },
+  pickupHeroCard: { backgroundColor: '#F0FDFA', borderRadius: 18, padding: 16, borderWidth: 1, borderColor: '#CCFBF1' },
+  pickupHeroTitle: { fontSize: 16, fontWeight: '900', color: '#0F172A', marginBottom: 4 },
+  cartCard: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 16, borderWidth: 1, borderColor: '#E2E8F0', gap: 10 },
+  billRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 5 },
+  divider: { height: 1, backgroundColor: '#E2E8F0' },
+  primaryTealBtn: { backgroundColor: '#0F766E', borderRadius: 12, paddingVertical: 12, paddingHorizontal: 18, alignItems: 'center' },
+  outlineTealBtn: { borderWidth: 1.5, borderColor: '#0F766E', borderRadius: 12, paddingVertical: 11, paddingHorizontal: 16, alignItems: 'center' },
+  outlineTealText: { color: '#0F766E', fontWeight: '800', fontSize: 13 },
+  btnText: { color: '#FFFFFF', fontWeight: '800', fontSize: 13.5 },
+  bottomNav: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: '#E2E8F0', backgroundColor: '#FFFFFF', paddingBottom: 8 },
+  navItem: { flex: 1, alignItems: 'center', gap: 2 },
+  navTopLine: { width: 32, height: 3, backgroundColor: 'transparent', borderBottomLeftRadius: 3, borderBottomRightRadius: 3, marginBottom: 4 },
+  navTopLineActive: { backgroundColor: '#0F766E' },
+  navIcon: { fontSize: 18 },
+  navLabel: { fontSize: 10.5, fontWeight: '700', color: '#64748B' },
+  navLabelActive: { color: '#0F766E', fontWeight: '900' },
+  modalBackdrop: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'center', padding: 16 },
+  modalCard: { backgroundColor: '#FFFFFF', borderRadius: 18, padding: 18, gap: 10 },
+  modalInput: { borderWidth: 1.5, borderColor: '#E2E8F0', borderRadius: 10, padding: 11, fontSize: 14 },
+  splashOverlay: { position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: '#0F766E', justifyContent: 'center', alignItems: 'center', zIndex: 99 },
+  splashBadge: { width: 88, height: 88, borderRadius: 24, backgroundColor: '#F97316', justifyContent: 'center', alignItems: 'center', marginBottom: 14, elevation: 8 },
+  splashBadgeText: { color: '#FFFFFF', fontSize: 34, fontWeight: '900' },
+  splashTitle: { color: '#FFFFFF', fontSize: 28, fontWeight: '900' },
+  splashTagline: { color: '#CCFBF1', fontSize: 13, marginTop: 4, fontWeight: '600' },
 });

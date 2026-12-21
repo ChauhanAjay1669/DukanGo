@@ -12,10 +12,25 @@ import {
   View,
 } from 'react-native';
 
+const TILE_ROWS = [
+  [
+    { emoji: '🥛', label: 'Milk', bg: '#E6FFFA' },
+    { emoji: '🍌', label: 'Fruits', bg: '#FFF7ED' },
+    { emoji: '🌾', label: 'Atta', bg: '#F0FDF4' },
+    { emoji: '🍞', label: 'Bread', bg: '#EFF6FF' },
+  ],
+  [
+    { emoji: '🫙', label: 'Oil & Ghee', bg: '#FEF3C7' },
+    { emoji: '🥦', label: 'Veggies', bg: '#ECFDF5' },
+    { emoji: '🍪', label: 'Snacks', bg: '#FFF1F2' },
+    { emoji: '🧀', label: 'Dairy', bg: '#F0F9FF' },
+  ],
+];
+
 const ROLES = [
-  { key: 'CUSTOMER', title: 'Customer', sub: 'Compare & buy', icon: '🛍️' },
-  { key: 'VENDOR', title: 'Shopkeeper', sub: 'Sell online', icon: '🏪' },
-  { key: 'DELIVERY_PARTNER', title: 'Delivery', sub: 'Earn per trip', icon: '🛵' },
+  { key: 'CUSTOMER', title: 'Customer', icon: '🛍️' },
+  { key: 'VENDOR', title: 'Shopkeeper', icon: '🏪' },
+  { key: 'DELIVERY_PARTNER', title: 'Delivery', icon: '🛵' },
 ];
 
 export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
@@ -82,42 +97,31 @@ export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Branded Hero Top */}
-        <View style={styles.hero}>
-          <View style={styles.heroTopRow}>
-            <View style={styles.logoBadge}>
-              <Text style={styles.logoText}>DG</Text>
+        {/* Top Floating Grocery Tile Grid (clean Blinkit-style layout in white/mint) */}
+        <View style={styles.tilesWrap}>
+          {TILE_ROWS.map((row, rIdx) => (
+            <View key={rIdx} style={styles.tileRow}>
+              {row.map((t) => (
+                <View key={t.label} style={[styles.tile, { backgroundColor: t.bg }]}>
+                  <Text style={styles.tileEmoji}>{t.emoji}</Text>
+                  <Text style={styles.tileLabel}>{t.label}</Text>
+                </View>
+              ))}
             </View>
-            <View style={styles.taglinePill}>
-              <Text style={styles.taglinePillText}>Har Dukaan, Ab Online!</Text>
-            </View>
-          </View>
-
-          <Text style={styles.heroTitle}>
-            {mode === 'login' ? 'Welcome back 👋' : 'Join DukaanGo 🚀'}
-          </Text>
-          <Text style={styles.heroSub}>
-            {mode === 'login'
-              ? 'Sign in to compare live local prices, reserve shelf stock, and bargain directly.'
-              : 'Create your account in 30 seconds — as a shopper, local shopkeeper, or delivery partner.'}
-          </Text>
-
-          <View style={styles.featureRow}>
-            <View style={styles.featureChip}>
-              <Text style={styles.featureText}>● Live Stock</Text>
-            </View>
-            <View style={styles.featureChip}>
-              <Text style={styles.featureText}>● Best Price</Text>
-            </View>
-            <View style={styles.featureChip}>
-              <Text style={styles.featureText}>● Bargain</Text>
-            </View>
-          </View>
+          ))}
         </View>
 
-        {/* Curved White Auth Sheet */}
-        <View style={styles.sheet}>
-          {/* Segmented Mode Switch */}
+        {/* Centered Brand Mark & Headline */}
+        <View style={styles.brandCenter}>
+          <View style={styles.logoBadge}>
+            <Text style={styles.logoText}>DG</Text>
+          </View>
+          <Text style={styles.headline}>India's local price app</Text>
+          <Text style={styles.subline}>Compare nearby shops • Live shelf stock • Bargain</Text>
+        </View>
+
+        {/* Elevated White Login / Signup Card */}
+        <View style={styles.card}>
           <View style={styles.segmentTrack}>
             <TouchableOpacity
               style={[styles.segmentBtn, mode === 'login' && styles.segmentActive]}
@@ -145,36 +149,33 @@ export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
 
           {error ? (
             <View style={styles.errorBanner}>
-              <Text style={styles.errorText}>⚠️ {error}</Text>
+              <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
 
           {mode === 'register' && (
             <>
-              <Text style={styles.label}>I am joining as</Text>
               <View style={styles.roleRow}>
                 {ROLES.map((item) => {
                   const active = role === item.key;
                   return (
                     <TouchableOpacity
                       key={item.key}
-                      style={[styles.roleCard, active && styles.roleCardActive]}
+                      style={[styles.roleChip, active && styles.roleChipActive]}
                       onPress={() => setRole(item.key)}
                     >
-                      <Text style={styles.roleIcon}>{item.icon}</Text>
-                      <Text style={[styles.roleTitle, active && styles.roleTitleActive]}>
+                      <Text style={styles.roleEmoji}>{item.icon}</Text>
+                      <Text style={[styles.roleText, active && styles.roleTextActive]}>
                         {item.title}
                       </Text>
-                      <Text style={styles.roleSub}>{item.sub}</Text>
                     </TouchableOpacity>
                   );
                 })}
               </View>
 
-              <Text style={styles.label}>Full Name</Text>
               <TextInput
                 style={[styles.input, focused === 'name' && styles.inputFocused]}
-                placeholder="e.g. Ajay Chauhan"
+                placeholder="Full Name"
                 placeholderTextColor="#94A3B8"
                 value={name}
                 onChangeText={setName}
@@ -184,11 +185,8 @@ export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
             </>
           )}
 
-          <Text style={styles.label}>Mobile Number</Text>
           <View style={[styles.phoneWrap, focused === 'phone' && styles.inputFocused]}>
-            <View style={styles.countryPill}>
-              <Text style={styles.countryText}>🇮🇳 +91</Text>
-            </View>
+            <Text style={styles.prefix}>+91</Text>
             <TextInput
               style={styles.phoneInput}
               placeholder="10-digit mobile number"
@@ -202,11 +200,10 @@ export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
             />
           </View>
 
-          <Text style={styles.label}>Password</Text>
           <View style={[styles.phoneWrap, focused === 'pass' && styles.inputFocused]}>
             <TextInput
               style={styles.phoneInput}
-              placeholder={mode === 'register' ? 'Minimum 8 characters' : 'Enter your password'}
+              placeholder={mode === 'register' ? 'Password (min 8 characters)' : 'Enter password'}
               placeholderTextColor="#94A3B8"
               secureTextEntry={!showPass}
               value={password}
@@ -228,20 +225,16 @@ export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text style={styles.submitText}>
-                {mode === 'login' ? 'Sign In to DukaanGo →' : 'Create Free Account →'}
+                {mode === 'login' ? 'Continue with Phone' : 'Create Free Account'}
               </Text>
             )}
           </TouchableOpacity>
 
           {onContinueGuest && (
             <TouchableOpacity style={styles.guestBtn} onPress={onContinueGuest}>
-              <Text style={styles.guestText}>Explore nearby shops as Guest</Text>
+              <Text style={styles.guestText}>or browse nearby shops as Guest</Text>
             </TouchableOpacity>
           )}
-
-          <Text style={styles.footerNote}>
-            Secure JWT login • Real-time local shelf inventory
-          </Text>
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -251,112 +244,88 @@ export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
 const TOP_PAD = Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 12 : 20;
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#14213D' },
-  scroll: { flexGrow: 1 },
-  hero: {
-    paddingTop: TOP_PAD,
-    paddingHorizontal: 22,
-    paddingBottom: 28,
-    backgroundColor: '#14213D',
-  },
-  heroTopRow: {
-    flexDirection: 'row',
+  root: { flex: 1, backgroundColor: '#FFFFFF' },
+  scroll: { flexGrow: 1, paddingTop: TOP_PAD, paddingBottom: 28, justifyContent: 'space-between' },
+  tilesWrap: { paddingHorizontal: 14, gap: 10 },
+  tileRow: { flexDirection: 'row', gap: 10 },
+  tile: {
+    flex: 1,
+    aspectRatio: 1,
+    borderRadius: 18,
+    justifyContent: 'center',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 22,
+    gap: 4,
   },
+  tileEmoji: { fontSize: 28 },
+  tileLabel: { fontSize: 10.5, fontWeight: '700', color: '#0F172A' },
+  brandCenter: { alignItems: 'center', paddingVertical: 18, paddingHorizontal: 20 },
   logoBadge: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: '#FF8A00',
+    width: 66,
+    height: 66,
+    borderRadius: 20,
+    backgroundColor: '#0F766E',
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 6,
+    marginBottom: 12,
   },
-  logoText: { color: '#FFFFFF', fontSize: 19, fontWeight: '900', letterSpacing: 0.5 },
-  taglinePill: {
-    backgroundColor: 'rgba(255,138,0,0.16)',
-    borderWidth: 1,
-    borderColor: 'rgba(255,138,0,0.45)',
-    paddingHorizontal: 12,
-    paddingVertical: 5,
-    borderRadius: 20,
-  },
-  taglinePillText: { color: '#FFB35C', fontSize: 11, fontWeight: '700' },
-  heroTitle: { color: '#FFFFFF', fontSize: 28, fontWeight: '800', letterSpacing: -0.3 },
-  heroSub: { color: '#B8C4DA', fontSize: 13.5, lineHeight: 20, marginTop: 6 },
-  featureRow: { flexDirection: 'row', gap: 8, marginTop: 16, flexWrap: 'wrap' },
-  featureChip: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-  },
-  featureText: { color: '#E2E8F0', fontSize: 11, fontWeight: '700' },
-  sheet: {
-    flex: 1,
+  logoText: { color: '#FFFFFF', fontSize: 24, fontWeight: '900', letterSpacing: 0.5 },
+  headline: { fontSize: 23, fontWeight: '900', color: '#0F172A', letterSpacing: -0.4 },
+  subline: { fontSize: 12.5, color: '#64748B', marginTop: 4, fontWeight: '600' },
+  card: {
+    marginHorizontal: 16,
     backgroundColor: '#FFFFFF',
-    borderTopLeftRadius: 28,
-    borderTopRightRadius: 28,
-    paddingHorizontal: 22,
-    paddingTop: 22,
-    paddingBottom: 32,
+    borderRadius: 22,
+    padding: 18,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    elevation: 4,
+    gap: 10,
   },
   segmentTrack: {
     flexDirection: 'row',
     backgroundColor: '#F1F5F9',
-    borderRadius: 14,
+    borderRadius: 12,
     padding: 4,
-    marginBottom: 16,
+    marginBottom: 2,
   },
-  segmentBtn: { flex: 1, paddingVertical: 11, borderRadius: 11, alignItems: 'center' },
+  segmentBtn: { flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: 'center' },
   segmentActive: { backgroundColor: '#FFFFFF', elevation: 2 },
-  segmentText: { fontSize: 13.5, fontWeight: '700', color: '#64748B' },
-  segmentTextActive: { color: '#14213D' },
+  segmentText: { fontSize: 13, fontWeight: '700', color: '#64748B' },
+  segmentTextActive: { color: '#0F766E' },
   errorBanner: {
     backgroundColor: '#FEF2F2',
     borderWidth: 1,
     borderColor: '#FECACA',
-    borderRadius: 12,
-    padding: 12,
-    marginBottom: 12,
+    borderRadius: 10,
+    padding: 10,
   },
-  errorText: { color: '#DC2626', fontSize: 12.5, fontWeight: '600', lineHeight: 18 },
-  label: {
-    fontSize: 12.5,
-    fontWeight: '700',
-    color: '#334155',
-    marginBottom: 6,
-    marginTop: 10,
-  },
-  roleRow: { flexDirection: 'row', gap: 8, marginBottom: 4 },
-  roleCard: {
+  errorText: { color: '#DC2626', fontSize: 12, fontWeight: '600' },
+  roleRow: { flexDirection: 'row', gap: 6 },
+  roleChip: {
     flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    paddingVertical: 9,
+    borderRadius: 10,
     backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
-    borderRadius: 14,
-    paddingVertical: 11,
-    paddingHorizontal: 6,
-    alignItems: 'center',
   },
-  roleCardActive: {
-    backgroundColor: '#FFF7ED',
-    borderColor: '#FF8A00',
-  },
-  roleIcon: { fontSize: 20, marginBottom: 4 },
-  roleTitle: { fontSize: 12, fontWeight: '800', color: '#1E293B' },
-  roleTitleActive: { color: '#C2410C' },
-  roleSub: { fontSize: 10, color: '#64748B', marginTop: 1 },
+  roleChipActive: { backgroundColor: '#F0FDFA', borderColor: '#0F766E' },
+  roleEmoji: { fontSize: 13 },
+  roleText: { fontSize: 11.5, fontWeight: '700', color: '#334155' },
+  roleTextActive: { color: '#0F766E' },
   input: {
     backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
-    borderRadius: 14,
+    borderRadius: 12,
     paddingHorizontal: 14,
-    paddingVertical: 13,
-    fontSize: 14.5,
+    paddingVertical: 12,
+    fontSize: 14,
     color: '#0F172A',
   },
   phoneWrap: {
@@ -365,50 +334,23 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderWidth: 1.5,
     borderColor: '#E2E8F0',
-    borderRadius: 14,
-    overflow: 'hidden',
-  },
-  inputFocused: { borderColor: '#FF8A00', backgroundColor: '#FFFFFF' },
-  countryPill: {
+    borderRadius: 12,
     paddingHorizontal: 12,
-    paddingVertical: 14,
-    borderRightWidth: 1,
-    borderRightColor: '#E2E8F0',
-    backgroundColor: '#F1F5F9',
   },
-  countryText: { fontSize: 13, fontWeight: '700', color: '#14213D' },
-  phoneInput: {
-    flex: 1,
-    paddingHorizontal: 13,
-    paddingVertical: 13,
-    fontSize: 14.5,
-    color: '#0F172A',
-  },
-  eyeBtn: { paddingHorizontal: 14, paddingVertical: 12 },
-  eyeText: { color: '#FF8A00', fontSize: 12.5, fontWeight: '800' },
+  inputFocused: { borderColor: '#0F766E', backgroundColor: '#FFFFFF' },
+  prefix: { fontSize: 14, fontWeight: '800', color: '#0F766E', marginRight: 8 },
+  phoneInput: { flex: 1, paddingVertical: 12, fontSize: 14, color: '#0F172A' },
+  eyeBtn: { paddingLeft: 10, paddingVertical: 8 },
+  eyeText: { color: '#F97316', fontSize: 12, fontWeight: '800' },
   submitBtn: {
-    backgroundColor: '#FF8A00',
-    borderRadius: 14,
-    paddingVertical: 15,
+    backgroundColor: '#0F766E',
+    borderRadius: 12,
+    paddingVertical: 14,
     alignItems: 'center',
-    marginTop: 22,
-    elevation: 4,
+    marginTop: 4,
+    elevation: 2,
   },
-  submitText: { color: '#FFFFFF', fontSize: 15.5, fontWeight: '800', letterSpacing: 0.2 },
-  guestBtn: {
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    borderRadius: 14,
-    paddingVertical: 12,
-    alignItems: 'center',
-    marginTop: 12,
-  },
-  guestText: { color: '#14213D', fontSize: 13.5, fontWeight: '700' },
-  footerNote: {
-    textAlign: 'center',
-    color: '#94A3B8',
-    fontSize: 11,
-    marginTop: 18,
-    fontWeight: '600',
-  },
+  submitText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
+  guestBtn: { alignItems: 'center', paddingVertical: 6 },
+  guestText: { color: '#0F766E', fontSize: 13, fontWeight: '700' },
 });
