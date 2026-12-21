@@ -12,25 +12,20 @@ import {
   View,
 } from 'react-native';
 
-const TILE_ROWS = [
-  [
-    { emoji: '🥛', label: 'Milk', bg: '#E6FFFA' },
-    { emoji: '🍌', label: 'Fruits', bg: '#FFF7ED' },
-    { emoji: '🌾', label: 'Atta', bg: '#F0FDF4' },
-    { emoji: '🍞', label: 'Bread', bg: '#EFF6FF' },
-  ],
-  [
-    { emoji: '🫙', label: 'Oil & Ghee', bg: '#FEF3C7' },
-    { emoji: '🥦', label: 'Veggies', bg: '#ECFDF5' },
-    { emoji: '🍪', label: 'Snacks', bg: '#FFF1F2' },
-    { emoji: '🧀', label: 'Dairy', bg: '#F0F9FF' },
-  ],
+const ROLES = [
+  { key: 'CUSTOMER', label: 'Customer' },
+  { key: 'VENDOR', label: 'Shopkeeper' },
+  { key: 'DELIVERY_PARTNER', label: 'Delivery' },
 ];
 
-const ROLES = [
-  { key: 'CUSTOMER', title: 'Customer', icon: '🛍️' },
-  { key: 'VENDOR', title: 'Shopkeeper', icon: '🏪' },
-  { key: 'DELIVERY_PARTNER', title: 'Delivery', icon: '🛵' },
+const DRIPS = [
+  { w: 54, h: 32 },
+  { w: 46, h: 52 },
+  { w: 52, h: 28 },
+  { w: 62, h: 46 },
+  { w: 48, h: 60 },
+  { w: 52, h: 34 },
+  { w: 58, h: 48 },
 ];
 
 export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
@@ -38,18 +33,20 @@ export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [role, setRole] = useState('CUSTOMER');
+  const [rememberMe, setRememberMe] = useState(true);
   const [showPass, setShowPass] = useState(false);
-  const [focused, setFocused] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
   async function handleSubmit() {
     setError('');
     const digits = phone.replace(/\D/g, '');
+
     if (mode === 'register') {
       if (name.trim().length < 2) {
-        setError('Please enter your full name (at least 2 characters).');
+        setError('Please enter your full name (min 2 characters).');
         return;
       }
       if (!/^[6-9]\d{9}$/.test(digits.slice(-10))) {
@@ -60,8 +57,12 @@ export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
         setError('Password must be at least 8 characters long.');
         return;
       }
+      if (password !== confirmPassword) {
+        setError('Passwords do not match.');
+        return;
+      }
     } else if (!phone.trim() || !password) {
-      setError('Enter both your mobile number and password.');
+      setError('Enter your mobile number and password.');
       return;
     }
 
@@ -97,58 +98,38 @@ export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        {/* Top Floating Grocery Tile Grid (clean Blinkit-style layout in white/mint) */}
-        <View style={styles.tilesWrap}>
-          {TILE_ROWS.map((row, rIdx) => (
-            <View key={rIdx} style={styles.tileRow}>
-              {row.map((t) => (
-                <View key={t.label} style={[styles.tile, { backgroundColor: t.bg }]}>
-                  <Text style={styles.tileEmoji}>{t.emoji}</Text>
-                  <Text style={styles.tileLabel}>{t.label}</Text>
-                </View>
-              ))}
-            </View>
+        {/* Top Solid Brand Header + Wavy Drip Edge */}
+        <View style={styles.headerBlock}>
+          <Text style={styles.headerTitle}>
+            {mode === 'login' ? 'Sign In' : 'Sign Up'}
+          </Text>
+        </View>
+
+        <View style={styles.dripRow} pointerEvents="none">
+          {DRIPS.map((d, i) => (
+            <View
+              key={i}
+              style={[
+                styles.drip,
+                {
+                  width: `${100 / DRIPS.length + 2}%`,
+                  height: d.h,
+                  borderBottomLeftRadius: 34,
+                  borderBottomRightRadius: 34,
+                },
+              ]}
+            />
           ))}
         </View>
 
-        {/* Centered Brand Mark & Headline */}
-        <View style={styles.brandCenter}>
-          <View style={styles.logoBadge}>
-            <Text style={styles.logoText}>DG</Text>
-          </View>
-          <Text style={styles.headline}>India's local price app</Text>
-          <Text style={styles.subline}>Compare nearby shops • Live shelf stock • Bargain</Text>
-        </View>
-
-        {/* Elevated White Login / Signup Card */}
-        <View style={styles.card}>
-          <View style={styles.segmentTrack}>
-            <TouchableOpacity
-              style={[styles.segmentBtn, mode === 'login' && styles.segmentActive]}
-              onPress={() => {
-                setMode('login');
-                setError('');
-              }}
-            >
-              <Text style={[styles.segmentText, mode === 'login' && styles.segmentTextActive]}>
-                Sign In
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.segmentBtn, mode === 'register' && styles.segmentActive]}
-              onPress={() => {
-                setMode('register');
-                setError('');
-              }}
-            >
-              <Text style={[styles.segmentText, mode === 'register' && styles.segmentTextActive]}>
-                Create Account
-              </Text>
-            </TouchableOpacity>
-          </View>
+        {/* Clean Form Area */}
+        <View style={styles.formWrap}>
+          <Text style={styles.welcome}>
+            {mode === 'login' ? 'Welcome Back!' : 'Hey, Welcome!'}
+          </Text>
 
           {error ? (
-            <View style={styles.errorBanner}>
+            <View style={styles.errorBox}>
               <Text style={styles.errorText}>{error}</Text>
             </View>
           ) : null}
@@ -156,65 +137,91 @@ export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
           {mode === 'register' && (
             <>
               <View style={styles.roleRow}>
-                {ROLES.map((item) => {
-                  const active = role === item.key;
+                {ROLES.map((r) => {
+                  const active = role === r.key;
                   return (
                     <TouchableOpacity
-                      key={item.key}
-                      style={[styles.roleChip, active && styles.roleChipActive]}
-                      onPress={() => setRole(item.key)}
+                      key={r.key}
+                      style={[styles.rolePill, active && styles.rolePillActive]}
+                      onPress={() => setRole(r.key)}
                     >
-                      <Text style={styles.roleEmoji}>{item.icon}</Text>
                       <Text style={[styles.roleText, active && styles.roleTextActive]}>
-                        {item.title}
+                        {r.label}
                       </Text>
                     </TouchableOpacity>
                   );
                 })}
               </View>
 
-              <TextInput
-                style={[styles.input, focused === 'name' && styles.inputFocused]}
-                placeholder="Full Name"
-                placeholderTextColor="#94A3B8"
-                value={name}
-                onChangeText={setName}
-                onFocus={() => setFocused('name')}
-                onBlur={() => setFocused('')}
-              />
+              <View style={styles.underlineField}>
+                <Text style={styles.fieldIcon}>👤</Text>
+                <TextInput
+                  style={styles.input}
+                  placeholder="Full Name"
+                  placeholderTextColor="#94A3B8"
+                  value={name}
+                  onChangeText={setName}
+                />
+              </View>
             </>
           )}
 
-          <View style={[styles.phoneWrap, focused === 'phone' && styles.inputFocused]}>
-            <Text style={styles.prefix}>+91</Text>
+          <View style={styles.underlineField}>
+            <Text style={styles.fieldIcon}>📱</Text>
             <TextInput
-              style={styles.phoneInput}
-              placeholder="10-digit mobile number"
+              style={styles.input}
+              placeholder="10-digit Mobile Number"
               placeholderTextColor="#94A3B8"
               keyboardType="phone-pad"
               maxLength={13}
               value={phone}
               onChangeText={setPhone}
-              onFocus={() => setFocused('phone')}
-              onBlur={() => setFocused('')}
             />
           </View>
 
-          <View style={[styles.phoneWrap, focused === 'pass' && styles.inputFocused]}>
+          <View style={styles.underlineField}>
+            <Text style={styles.fieldIcon}>🔒</Text>
             <TextInput
-              style={styles.phoneInput}
-              placeholder={mode === 'register' ? 'Password (min 8 characters)' : 'Enter password'}
+              style={styles.input}
+              placeholder={mode === 'register' ? 'Enter 8+ char Password' : 'Password'}
               placeholderTextColor="#94A3B8"
               secureTextEntry={!showPass}
               value={password}
               onChangeText={setPassword}
-              onFocus={() => setFocused('pass')}
-              onBlur={() => setFocused('')}
             />
-            <TouchableOpacity style={styles.eyeBtn} onPress={() => setShowPass(!showPass)}>
-              <Text style={styles.eyeText}>{showPass ? 'Hide' : 'Show'}</Text>
+            <TouchableOpacity onPress={() => setShowPass(!showPass)}>
+              <Text style={styles.eye}>{showPass ? 'Hide' : 'Show'}</Text>
             </TouchableOpacity>
           </View>
+
+          {mode === 'register' && (
+            <View style={styles.underlineField}>
+              <Text style={styles.fieldIcon}>🔒</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Confirm Password"
+                placeholderTextColor="#94A3B8"
+                secureTextEntry={!showPass}
+                value={confirmPassword}
+                onChangeText={setConfirmPassword}
+              />
+            </View>
+          )}
+
+          {mode === 'login' && (
+            <View style={styles.optionsRow}>
+              <TouchableOpacity
+                style={styles.rememberRow}
+                onPress={() => setRememberMe(!rememberMe)}
+              >
+                <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
+                  {rememberMe ? <Text style={styles.checkMark}>✓</Text> : null}
+                </View>
+                <Text style={styles.optionText}>Remember me</Text>
+              </TouchableOpacity>
+              <Text style={styles.forgotText}>Forgot Password?</Text>
+            </View>
+          )}
 
           <TouchableOpacity
             style={[styles.submitBtn, loading && { opacity: 0.7 }]}
@@ -225,14 +232,30 @@ export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text style={styles.submitText}>
-                {mode === 'login' ? 'Continue with Phone' : 'Create Free Account'}
+                {mode === 'login' ? 'Log In' : 'Sign Up'}
               </Text>
             )}
           </TouchableOpacity>
 
+          <View style={styles.switchRow}>
+            <Text style={styles.switchMuted}>
+              {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
+            </Text>
+            <TouchableOpacity
+              onPress={() => {
+                setMode(mode === 'login' ? 'register' : 'login');
+                setError('');
+              }}
+            >
+              <Text style={styles.switchLink}>
+                {mode === 'login' ? 'Sign Up' : 'Sign In'}
+              </Text>
+            </TouchableOpacity>
+          </View>
+
           {onContinueGuest && (
-            <TouchableOpacity style={styles.guestBtn} onPress={onContinueGuest}>
-              <Text style={styles.guestText}>or browse nearby shops as Guest</Text>
+            <TouchableOpacity style={styles.guestWrap} onPress={onContinueGuest}>
+              <Text style={styles.guestText}>Explore nearby shops as Guest →</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -241,116 +264,124 @@ export default function AuthScreen({ api, onAuthSuccess, onContinueGuest }) {
   );
 }
 
-const TOP_PAD = Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 12 : 20;
+const BRAND = '#0B6E4F';
+const TOP_PAD = Platform.OS === 'android' ? (StatusBar.currentHeight || 24) + 32 : 52;
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: '#FFFFFF' },
-  scroll: { flexGrow: 1, paddingTop: TOP_PAD, paddingBottom: 28, justifyContent: 'space-between' },
-  tilesWrap: { paddingHorizontal: 14, gap: 10 },
-  tileRow: { flexDirection: 'row', gap: 10 },
-  tile: {
-    flex: 1,
-    aspectRatio: 1,
-    borderRadius: 18,
-    justifyContent: 'center',
+  root: { flex: 1, backgroundColor: '#F4F7F6' },
+  scroll: { flexGrow: 1, backgroundColor: '#F4F7F6' },
+  headerBlock: {
+    backgroundColor: BRAND,
+    paddingTop: TOP_PAD,
+    paddingBottom: 38,
     alignItems: 'center',
-    gap: 4,
-  },
-  tileEmoji: { fontSize: 28 },
-  tileLabel: { fontSize: 10.5, fontWeight: '700', color: '#0F172A' },
-  brandCenter: { alignItems: 'center', paddingVertical: 18, paddingHorizontal: 20 },
-  logoBadge: {
-    width: 66,
-    height: 66,
-    borderRadius: 20,
-    backgroundColor: '#0F766E',
     justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 6,
-    marginBottom: 12,
   },
-  logoText: { color: '#FFFFFF', fontSize: 24, fontWeight: '900', letterSpacing: 0.5 },
-  headline: { fontSize: 23, fontWeight: '900', color: '#0F172A', letterSpacing: -0.4 },
-  subline: { fontSize: 12.5, color: '#64748B', marginTop: 4, fontWeight: '600' },
-  card: {
-    marginHorizontal: 16,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 22,
-    padding: 18,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    elevation: 4,
-    gap: 10,
+  headerTitle: {
+    color: '#FFFFFF',
+    fontSize: 30,
+    fontWeight: '800',
+    letterSpacing: 0.3,
   },
-  segmentTrack: {
+  dripRow: {
     flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: 2,
+    marginTop: -2,
+    overflow: 'hidden',
+    backgroundColor: '#F4F7F6',
   },
-  segmentBtn: { flex: 1, paddingVertical: 9, borderRadius: 9, alignItems: 'center' },
-  segmentActive: { backgroundColor: '#FFFFFF', elevation: 2 },
-  segmentText: { fontSize: 13, fontWeight: '700', color: '#64748B' },
-  segmentTextActive: { color: '#0F766E' },
-  errorBanner: {
+  drip: {
+    backgroundColor: BRAND,
+    marginHorizontal: -2,
+    elevation: 6,
+  },
+  formWrap: {
+    flex: 1,
+    paddingHorizontal: 30,
+    paddingTop: 22,
+    paddingBottom: 36,
+  },
+  welcome: {
+    fontSize: 23,
+    fontWeight: '800',
+    color: BRAND,
+    textAlign: 'center',
+    marginBottom: 24,
+  },
+  errorBox: {
     backgroundColor: '#FEF2F2',
     borderWidth: 1,
     borderColor: '#FECACA',
     borderRadius: 10,
     padding: 10,
+    marginBottom: 14,
   },
-  errorText: { color: '#DC2626', fontSize: 12, fontWeight: '600' },
-  roleRow: { flexDirection: 'row', gap: 6 },
-  roleChip: {
+  errorText: { color: '#DC2626', fontSize: 12, fontWeight: '600', textAlign: 'center' },
+  roleRow: { flexDirection: 'row', gap: 8, marginBottom: 16 },
+  rolePill: {
     flex: 1,
+    paddingVertical: 7,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+  },
+  rolePillActive: { backgroundColor: '#E6F4EE', borderColor: BRAND },
+  roleText: { fontSize: 11.5, fontWeight: '700', color: '#475569' },
+  roleTextActive: { color: BRAND },
+  underlineField: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: 9,
-    borderRadius: 10,
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
+    borderBottomWidth: 1.2,
+    borderBottomColor: '#CBD5E1',
+    paddingVertical: 8,
+    marginBottom: 18,
   },
-  roleChipActive: { backgroundColor: '#F0FDFA', borderColor: '#0F766E' },
-  roleEmoji: { fontSize: 13 },
-  roleText: { fontSize: 11.5, fontWeight: '700', color: '#334155' },
-  roleTextActive: { color: '#0F766E' },
+  fieldIcon: { fontSize: 15, marginRight: 10, opacity: 0.75 },
   input: {
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 14,
+    flex: 1,
+    fontSize: 14.5,
     color: '#0F172A',
+    paddingVertical: 4,
   },
-  phoneWrap: {
+  eye: { fontSize: 12, fontWeight: '700', color: BRAND, paddingLeft: 8 },
+  optionsRow: {
     flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#F8FAFC',
-    borderWidth: 1.5,
-    borderColor: '#E2E8F0',
-    borderRadius: 12,
-    paddingHorizontal: 12,
+    marginTop: -4,
+    marginBottom: 26,
   },
-  inputFocused: { borderColor: '#0F766E', backgroundColor: '#FFFFFF' },
-  prefix: { fontSize: 14, fontWeight: '800', color: '#0F766E', marginRight: 8 },
-  phoneInput: { flex: 1, paddingVertical: 12, fontSize: 14, color: '#0F172A' },
-  eyeBtn: { paddingLeft: 10, paddingVertical: 8 },
-  eyeText: { color: '#F97316', fontSize: 12, fontWeight: '800' },
+  rememberRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  checkbox: {
+    width: 16,
+    height: 16,
+    borderRadius: 4,
+    borderWidth: 1.4,
+    borderColor: '#64748B',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  checkboxChecked: { backgroundColor: BRAND, borderColor: BRAND },
+  checkMark: { color: '#FFFFFF', fontSize: 11, fontWeight: '900' },
+  optionText: { fontSize: 12, color: '#475569', fontWeight: '600' },
+  forgotText: { fontSize: 12, color: BRAND, fontWeight: '700' },
   submitBtn: {
-    backgroundColor: '#0F766E',
-    borderRadius: 12,
+    backgroundColor: BRAND,
+    borderRadius: 8,
     paddingVertical: 14,
     alignItems: 'center',
-    marginTop: 4,
-    elevation: 2,
+    marginTop: 8,
+    elevation: 3,
   },
-  submitText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
-  guestBtn: { alignItems: 'center', paddingVertical: 6 },
-  guestText: { color: '#0F766E', fontSize: 13, fontWeight: '700' },
+  submitText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800', letterSpacing: 0.3 },
+  switchRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    marginTop: 18,
+  },
+  switchMuted: { fontSize: 12.5, color: '#475569' },
+  switchLink: { fontSize: 12.5, color: BRAND, fontWeight: '800', textDecorationLine: 'underline' },
+  guestWrap: { alignItems: 'center', marginTop: 22 },
+  guestText: { fontSize: 12.5, color: '#64748B', fontWeight: '700' },
 });
