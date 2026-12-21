@@ -28,7 +28,12 @@ export default function AdminDashboard({ api, user, onLogout }) {
         api.get('/orders'),
       ]);
       setOverview(ov);
-      setShops(sh.shops || []);
+      const sortedShops = [...(sh.shops || [])].sort((a, b) => {
+        if (a.verificationStatus === 'PENDING' && b.verificationStatus !== 'PENDING') return -1;
+        if (b.verificationStatus === 'PENDING' && a.verificationStatus !== 'PENDING') return 1;
+        return 0;
+      });
+      setShops(sortedShops);
       setConflicts(cf.conflicts || []);
       setOrders(ord.orders || []);
     } catch (err) {

@@ -316,25 +316,52 @@ export default function VendorDashboard({ api, user, onLogout }) {
           <>
             {tab === 'dashboard' && (
               <View style={{ gap: 14 }}>
+                {/* First-Time Admin Approval Banner */}
+                {activeShop?.verificationStatus === 'PENDING' && (
+                  <View style={styles.pendingBanner}>
+                    <Text style={styles.pendingTitle}>Waiting for First-Time Admin Approval</Text>
+                    <Text style={styles.pendingSub}>
+                      Your shop is submitted and pending Admin review. You cannot go live or publish products until Admin approves it.
+                    </Text>
+                    <TouchableOpacity style={styles.primaryBtn} onPress={loadData}>
+                      <Text style={styles.btnText}>Refresh Approval Status</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+
+                {activeShop?.verificationStatus === 'REJECTED' && (
+                  <View style={styles.alertError}>
+                    <Text style={styles.alertErrorText}>
+                      Shop Rejected by Admin{activeShop.rejectionReason ? `: ${activeShop.rejectionReason}` : '.'}
+                    </Text>
+                  </View>
+                )}
+
                 {/* Shop Live Status Card */}
                 <View style={styles.heroBanner}>
                   <View style={styles.rowBetween}>
                     <View>
                       <Text style={styles.bannerLabel}>SHOP STATUS</Text>
                       <Text style={styles.bannerTitle}>
-                        {activeShop?.isOpenNow ? 'Open for Orders' : 'Currently Closed'}
+                        {activeShop?.verificationStatus !== 'APPROVED'
+                          ? 'Awaiting Approval'
+                          : activeShop?.isOpenNow
+                            ? 'Open for Orders'
+                            : 'Currently Closed'}
                       </Text>
                     </View>
                     <StatusPill status={activeShop?.verificationStatus || 'PENDING'} />
                   </View>
-                  <TouchableOpacity
-                    style={[styles.toggleBtn, { backgroundColor: activeShop?.isOpenNow ? '#16865C' : '#D64545' }]}
-                    onPress={() => handleToggleOpen(activeShop)}
-                  >
-                    <Text style={styles.btnText}>
-                      {activeShop?.isOpenNow ? '● Live — Tap to Close Shop' : '○ Closed — Tap to Open Shop'}
-                    </Text>
-                  </TouchableOpacity>
+                  {activeShop?.verificationStatus === 'APPROVED' && (
+                    <TouchableOpacity
+                      style={[styles.toggleBtn, { backgroundColor: activeShop?.isOpenNow ? '#16865C' : '#D64545' }]}
+                      onPress={() => handleToggleOpen(activeShop)}
+                    >
+                      <Text style={styles.btnText}>
+                        {activeShop?.isOpenNow ? '● Live — Tap to Close Shop' : '○ Closed — Tap to Open Shop'}
+                      </Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
 
                 {/* KPI Grid */}
@@ -374,6 +401,14 @@ export default function VendorDashboard({ api, user, onLogout }) {
 
             {tab === 'barcode' && (
               <View style={{ gap: 14 }}>
+                {activeShop?.verificationStatus !== 'APPROVED' && (
+                  <View style={styles.pendingBanner}>
+                    <Text style={styles.pendingTitle}>Shop Approval Required</Text>
+                    <Text style={styles.pendingSub}>
+                      Once Admin approves your shop, you can scan barcodes and list products live.
+                    </Text>
+                  </View>
+                )}
                 {/* Camera Hero Card */}
                 <View style={styles.scannerHero}>
                   <View style={styles.scanFrameIcon}>
@@ -686,6 +721,9 @@ const styles = StyleSheet.create({
   alertErrorText: { color: '#D64545', fontWeight: '600', fontSize: 13 },
   alertOk: { backgroundColor: '#E6F4EE', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: '#B5E0CE' },
   alertOkText: { color: '#16865C', fontWeight: '600', fontSize: 13 },
+  pendingBanner: { backgroundColor: '#FFF4E5', borderRadius: 14, padding: 14, borderWidth: 1, borderColor: '#F5C98B', gap: 6 },
+  pendingTitle: { color: '#B86200', fontWeight: '800', fontSize: 14 },
+  pendingSub: { color: '#7A4300', fontSize: 12, lineHeight: 17 },
   heroCard: { backgroundColor: '#FFFFFF', borderRadius: 16, padding: 18, borderWidth: 1, borderColor: '#E2E8F0' },
   heroTitle: { fontSize: 20, fontWeight: '800', color: '#14213D' },
   heroSub: { fontSize: 13, color: '#697586', marginTop: 4 },
