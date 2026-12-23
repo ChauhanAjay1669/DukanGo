@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="GROCERY">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#DFF5E9"/><stop offset="1" stop-color="#A9E5C6"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".35"/><stop offset=".5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <circle cx="90" cy="95" r="120" fill="#FFFFFF" opacity=".10"/>
+  <circle cx="530" cy="150" r="85" fill="#FFFFFF" opacity=".12"/>
+  <circle cx="500" cy="480" r="140" fill="#0B3D2E" opacity=".10"/>
+  <circle cx="120" cy="470" r="10" fill="#FF7A1A" opacity=".8"/>
+  <circle cx="470" cy="80" r="8" fill="#FFC24B"/>
+  <circle cx="80" cy="300" r="7" fill="#FFFFFF" opacity=".7"/>
+  <ellipse cx="300" cy="455" rx="165" ry="26" fill="#0B3D2E" opacity=".22"/>
+
+  <rect x="235" y="150" width="52" height="130" rx="12" fill="#FF7A1A" transform="rotate(-12 261 215)"/>
+  <rect x="315" y="140" width="58" height="140" rx="14" fill="#FFC24B" transform="rotate(10 344 210)"/>
+  <circle cx="300" cy="205" r="42" fill="#12A06B"/>
+  <path d="M185 255 h230 l-20 190 q-4 24-30 24 H235 q-26 0-30-24z" fill="#0B3D2E"/>
+  <path d="M185 255 h230 l-6 58 H191z" fill="#12A06B"/>
+  <path d="M245 300 q55-58 110 0" fill="none" stroke="#FFF8EE" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="300" cy="392" r="34" fill="#FF7A1A"/>
+  <path d="M282 392 l13 13 l25-28" fill="none" stroke="#FFFFFF" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="140" y="492" width="320" height="66" rx="33" fill="#0B3D2E"/>
+  <text x="300" y="522" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="27" font-weight="800" letter-spacing="3" fill="#FFF8EE">GROCERY</text>
+  <text x="300" y="546" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="600" letter-spacing="2" fill="#FFC24B">DAILY ESSENTIALS</text>
+</svg>

@@ -1,1 +1,222 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap");
 @import "tailwindcss";
+
+/* ------------------------------------------------------------------ */
+/* DukaanGo design system — shared tokens across all apps              */
+/* ------------------------------------------------------------------ */
+@theme {
+  --color-brand: #0b3d2e;
+  --color-brand-deep: #07231b;
+  --color-emerald-brand: #12a06b;
+  --color-accent: #ff7a1a;
+  --color-accent-soft: #fff1e3;
+  --color-cream: #f6f3ec;
+  --color-ink: #14231d;
+  --color-muted: #64746b;
+  --color-line: #e4e0d4;
+  --color-gold: #f5b301;
+  --color-danger: #d64545;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+  --shadow-card: 0 1px 2px rgb(11 61 46 / 0.05), 0 8px 24px -12px rgb(11 61 46 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(11 61 46 / 0.06), 0 18px 36px -16px rgb(11 61 46 / 0.28);
+  --shadow-pop: 0 24px 60px -20px rgb(7 35 27 / 0.45);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+  background: var(--color-cream);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+
+::selection {
+  background: #ffd9b8;
+}
+
+/* Slim, unobtrusive scrollbars for chip rails */
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* ------------------------------------------------------------------ */
+/* Component classes (plain CSS — build-safe, no @apply)               */
+/* ------------------------------------------------------------------ */
+.card {
+  background: #fff;
+  border: 1px solid var(--color-line);
+  border-radius: 1.25rem;
+  box-shadow: var(--shadow-card);
+}
+
+.card-hover {
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+.card-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-lift);
+  border-color: #cfc9b4;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: 0.9rem;
+  font-weight: 700;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  padding: 0.65rem 1.1rem;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform 0.12s ease, box-shadow 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+  white-space: nowrap;
+}
+.btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+.btn:focus-visible, .chip:focus-visible, .input:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(18 160 107 / 0.35);
+}
+
+.btn-accent {
+  background: linear-gradient(135deg, #ff8a2a, var(--color-accent));
+  color: #fff;
+  box-shadow: 0 10px 20px -10px rgb(255 122 26 / 0.75);
+}
+.btn-accent:hover:not(:disabled) { box-shadow: 0 14px 26px -10px rgb(255 122 26 / 0.85); }
+
+.btn-brand { background: var(--color-brand); color: #fff; }
+.btn-brand:hover:not(:disabled) { background: #0e4d39; }
+
+.btn-emerald { background: var(--color-emerald-brand); color: #fff; }
+.btn-emerald:hover:not(:disabled) { background: #0e8a5c; }
+
+.btn-outline {
+  background: #fff;
+  color: var(--color-brand);
+  border-color: var(--color-line);
+}
+.btn-outline:hover:not(:disabled) { border-color: var(--color-emerald-brand); color: var(--color-emerald-brand); }
+
+.btn-accent-outline {
+  background: var(--color-accent-soft);
+  color: #c75a08;
+  border-color: #ffd9b8;
+}
+.btn-accent-outline:hover:not(:disabled) { background: #ffe6cf; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  border: 1px solid var(--color-line);
+  background: #fff;
+  color: var(--color-ink);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.4rem 0.8rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.chip:hover { border-color: var(--color-emerald-brand); color: var(--color-brand); transform: translateY(-1px); }
+
+.input {
+  width: 100%;
+  border-radius: 0.9rem;
+  border: 1px solid var(--color-line);
+  background: #fff;
+  padding: 0.65rem 0.9rem;
+  font-size: 0.875rem;
+  color: var(--color-ink);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.input::placeholder { color: #9aa79e; }
+.input:focus { border-color: var(--color-emerald-brand); }
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding: 0.22rem 0.6rem;
+  white-space: nowrap;
+}
+.badge-best { background: var(--color-emerald-brand); color: #fff; box-shadow: 0 6px 14px -6px rgb(18 160 107 / 0.8); }
+.badge-save { background: var(--color-accent-soft); color: #c75a08; }
+.badge-open { background: #e2f5ec; color: #0b6e49; }
+.badge-closed { background: #fdecec; color: var(--color-danger); }
+.badge-gold { background: #fff6d9; color: #8a6400; }
+.badge-soft { background: #eef3f0; color: var(--color-muted); }
+
+/* Hero decoration: deep-green gradient + dotted pattern + glow rings */
+.hero-bg {
+  background:
+    radial-gradient(560px 300px at 88% -10%, rgb(255 122 26 / 0.35), transparent 60%),
+    radial-gradient(700px 420px at -10% 110%, rgb(18 160 107 / 0.45), transparent 60%),
+    linear-gradient(125deg, var(--color-brand-deep) 0%, var(--color-brand) 52%, #0e5c40 100%);
+}
+.hero-dots {
+  background-image: radial-gradient(rgb(255 255 255 / 0.14) 1.2px, transparent 1.3px);
+  background-size: 18px 18px;
+  mask-image: linear-gradient(120deg, transparent 30%, black 90%);
+  -webkit-mask-image: linear-gradient(120deg, transparent 30%, black 90%);
+}
+
+.glass {
+  background: rgb(7 35 27 / 0.82);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+}
+
+/* Skeleton shimmer */
+@keyframes shimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.skeleton {
+  border-radius: 0.9rem;
+  background: linear-gradient(90deg, #ece8db 25%, #f7f4ea 50%, #ece8db 75%);
+  background-size: 800px 100%;
+  animation: shimmer 1.4s infinite linear;
+}
+
+/* Toast entrance */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.toast-in { animation: toast-in 0.22s ease both; }
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.rise-in { animation: rise-in 0.35s ease both; }
+
+@keyframes modal-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.modal-in { animation: modal-in 0.22s ease both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .toast-in, .rise-in, .modal-in, .skeleton { animation: none; }
+  .card-hover:hover, .chip:hover { transform: none; }
+}

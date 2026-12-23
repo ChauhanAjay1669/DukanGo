@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="SNACKS">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFE3C7"/><stop offset="1" stop-color="#FFB877"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".35"/><stop offset=".5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <circle cx="90" cy="95" r="120" fill="#FFFFFF" opacity=".10"/>
+  <circle cx="530" cy="150" r="85" fill="#FFFFFF" opacity=".12"/>
+  <circle cx="500" cy="480" r="140" fill="#0B3D2E" opacity=".10"/>
+  <circle cx="120" cy="470" r="10" fill="#FF7A1A" opacity=".8"/>
+  <circle cx="470" cy="80" r="8" fill="#FFC24B"/>
+  <circle cx="80" cy="300" r="7" fill="#FFFFFF" opacity=".7"/>
+  <ellipse cx="300" cy="455" rx="165" ry="26" fill="#0B3D2E" opacity=".22"/>
+
+  <path d="M215 130 l28 24 l28-24 l28 24 l28-24 l28 24 l28-24 v300 l-28 24 l-28-24 l-28 24 l-28-24 l-28 24 l-28-24 l-28 24z" fill="#FF7A1A"/>
+  <rect x="215" y="205" width="196" height="165" fill="#0B3D2E"/>
+  <circle cx="313" cy="287" r="58" fill="#FFC24B"/>
+  <path d="M278 287 q35-42 70 0 q-35 42-70 0z" fill="#FFF8EE"/>
+  <circle cx="313" cy="287" r="13" fill="#FF7A1A"/>
+  <rect x="248" y="392" width="130" height="14" rx="7" fill="#FFFFFF" opacity=".85"/>
+  <rect x="140" y="492" width="320" height="66" rx="33" fill="#0B3D2E"/>
+  <text x="300" y="522" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="27" font-weight="800" letter-spacing="3" fill="#FFF8EE">SNACKS</text>
+  <text x="300" y="546" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="600" letter-spacing="2" fill="#FFC24B">TASTY BITES</text>
+</svg>

@@ -18,6 +18,7 @@ import reviewRoutes from '../modules/reviews/review.routes.js';
 import adminRoutes from '../modules/admin/admin.routes.js';
 import stockAlertRoutes from '../modules/alerts/stockAlert.routes.js';
 import offerRoutes from '../modules/offers/offer.routes.js';
+import uploadRoutes from '../modules/uploads/upload.routes.js';
 
 const router = Router();
 
@@ -40,5 +41,6 @@ router.use('/reviews', reviewRoutes);
 router.use('/admin', adminRoutes);
 router.use('/stock-alerts', stockAlertRoutes);
 router.use('/offers', offerRoutes);
+router.use('/uploads', uploadRoutes);
 
 export default router;

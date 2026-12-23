@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="PANEER">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EAF7F0"/><stop offset="1" stop-color="#C4EBD6"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".35"/><stop offset=".5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <circle cx="90" cy="95" r="120" fill="#FFFFFF" opacity=".10"/>
+  <circle cx="530" cy="150" r="85" fill="#FFFFFF" opacity=".12"/>
+  <circle cx="500" cy="480" r="140" fill="#0B3D2E" opacity=".10"/>
+  <circle cx="120" cy="470" r="10" fill="#FF7A1A" opacity=".8"/>
+  <circle cx="470" cy="80" r="8" fill="#FFC24B"/>
+  <circle cx="80" cy="300" r="7" fill="#FFFFFF" opacity=".7"/>
+  <ellipse cx="300" cy="455" rx="165" ry="26" fill="#0B3D2E" opacity=".22"/>
+
+  <ellipse cx="300" cy="420" rx="175" ry="42" fill="#FFFFFF"/>
+  <ellipse cx="300" cy="410" rx="175" ry="42" fill="#FFF8EE"/>
+  <g stroke="#E7DCC8" stroke-width="4">
+    <rect x="205" y="300" width="105" height="105" rx="16" fill="#FFFFFF" transform="rotate(-8 257 352)"/>
+    <rect x="300" y="285" width="105" height="105" rx="16" fill="#FFFDF6" transform="rotate(7 352 337)"/>
+    <rect x="252" y="205" width="105" height="105" rx="16" fill="#FFFFFF" transform="rotate(-3 304 257)"/>
+  </g>
+  <g fill="#12A06B"><circle cx="282" cy="240" r="9"/><circle cx="326" cy="272" r="7"/><circle cx="352" cy="330" r="9"/><circle cx="248" cy="345" r="7"/></g>
+  <path d="M405 215 q42-34 70-8 q-20 42-70 8z" fill="#12A06B"/>
+  <rect x="140" y="492" width="320" height="66" rx="33" fill="#0B3D2E"/>
+  <text x="300" y="522" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="27" font-weight="800" letter-spacing="3" fill="#FFF8EE">PANEER</text>
+  <text x="300" y="546" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="600" letter-spacing="2" fill="#FFC24B">FRESH · 200 g</text>
+</svg>

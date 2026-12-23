@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { UNITS, USER_ROLES } from '@dukaango/shared-constants';
 import { authenticate, authorizeRoles } from '../../middleware/auth.js';
 import { asyncHandler } from '../../utils/asyncHandler.js';
+import { productImagesSchema } from '../../utils/productImage.js';
 import * as barcodeService from './barcode.service.js';
 
 const registerBarcodeSchema = z.object({
@@ -17,7 +18,7 @@ const registerBarcodeSchema = z.object({
   packageSize: z.string().trim().min(1).max(40),
   unit: z.enum(UNITS),
   description: z.string().trim().max(1000).default(''),
-  images: z.array(z.string().url()).default([]),
+  images: productImagesSchema.default([]),
   searchKeywords: z.array(z.string().trim()).default([]),
 });
 

@@ -1,7 +1,27 @@
-import { Product } from '../../models/Product.js';
+import { Category } from '../../models/Category.js';
+import { Product, PRODUCT_STATUS } from '../../models/Product.js';
 import { Shop, SHOP_VERIFICATION_STATUS } from '../../models/Shop.js';
 import { VendorListing } from '../../models/VendorListing.js';
 import { AppError } from '../../utils/AppError.js';
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function sortOffers(offers, sort) {
+  return offers.sort((a, b) => {
+    const aInStock = a.stockQuantity > 0 ? 0 : 1;
+    const bInStock = b.stockQuantity > 0 ? 0 : 1;
+    if (aInStock !== bInStock) return aInStock - bInStock;
+    if (sort === 'item_price' && a.effectivePricePaise !== b.effectivePricePaise) {
+      return a.effectivePricePaise - b.effectivePricePaise;
+    }
+    if (sort === 'distance' && a.distanceKm !== b.distanceKm) {
+      return a.distanceKm - b.distanceKm;
+    }
+    return a.finalPayablePaise - b.finalPayablePaise;
+  });
+}
 
 export async function compareProductPrices({
   productId,
@@ -11,15 +31,15 @@ export async function compareProductPrices({
   sort = 'final_price',
   includeOutOfStock = false,
 }) {
-  const product = await Product.findOne({ _id: productId, isDeleted: false }).populate(
-    'categoryId',
-    'name slug'
-  );
+  const product = await Product.findOne({
+    _id: productId,
+    isDeleted: false,
+    productStatus: PRODUCT_STATUS.ACTIVE,
+  }).populate('categoryId', 'name slug');
   if (!product) {
     throw new AppError('Product not found', 404, 'PRODUCT_NOT_FOUND');
   }
 
-  // Find nearby approved & open shops that can deliver to (lat, lng)
   const nearbyShops = await Shop.aggregate([
     {
       $geoNear: {
@@ -82,6 +102,8 @@ export async function compareProductPrices({
       listingId: listing._id,
       shopId: shop._id,
       shopName: shop.name,
+      ratingAverage: shop.ratingAverage ?? 0,
+      ratingCount: shop.ratingCount ?? 0,
       distanceKm: shop.distanceKm,
       sellingPricePaise: listing.sellingPricePaise,
       mrpPaise: listing.mrpPaise,
@@ -99,11 +121,7 @@ export async function compareProductPrices({
     };
   });
 
-  offers.sort((a, b) => {
-    if (sort === 'item_price') return a.effectivePricePaise - b.effectivePricePaise;
-    if (sort === 'distance') return a.distanceKm - b.distanceKm;
-    return a.finalPayablePaise - b.finalPayablePaise;
-  });
+  sortOffers(offers, sort);
 
   return { product, offers };
 }
@@ -114,12 +132,43 @@ export async function searchAndCompareProducts({
   lng,
   radiusKm = 10,
   limit = 20,
+  sort = 'final_price',
   includeOutOfStock = false,
 }) {
-  const regex = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+  const query = String(q || '').trim();
+  const tokens = query.split(/\s+/).filter(Boolean);
+
+  const tokenConditions = await Promise.all(
+    tokens.map(async (token) => {
+      const regex = new RegExp(escapeRegExp(token), 'i');
+      const matchingCategories = await Category.find({
+        isActive: true,
+        $or: [{ name: regex }, { slug: regex }],
+      })
+        .select('_id')
+        .lean();
+      const categoryIds = matchingCategories.map((category) => category._id);
+      return {
+        $or: [
+          { name: regex },
+          { brand: regex },
+          { searchKeywords: regex },
+          ...(categoryIds.length > 0
+            ? [{ categoryId: { $in: categoryIds } }, { subcategoryId: { $in: categoryIds } }]
+            : []),
+        ],
+      };
+    })
+  );
+
   const products = await Product.find({
     isDeleted: false,
-    $or: [{ name: regex }, { brand: regex }, { searchKeywords: regex }, { barcode: q }],
+    productStatus: PRODUCT_STATUS.ACTIVE,
+    $or: [
+      { barcode: query },
+      { gtin: query },
+      ...(tokenConditions.length > 0 ? [{ $and: tokenConditions }] : []),
+    ],
   })
     .limit(limit)
     .populate('categoryId', 'name slug');
@@ -131,20 +180,29 @@ export async function searchAndCompareProducts({
       lat,
       lng,
       radiusKm,
-      sort: 'final_price',
+      sort,
       includeOutOfStock,
     });
 
     if (comparison.offers.length > 0) {
+      const inStockOffers = comparison.offers.filter((o) => o.stockQuantity > 0);
+      const pricePool = inStockOffers.length > 0 ? inStockOffers : comparison.offers;
       results.push({
         product,
         shopCount: comparison.offers.length,
-        lowestItemPricePaise: Math.min(...comparison.offers.map((o) => o.effectivePricePaise)),
-        lowestFinalPayablePaise: comparison.offers[0].finalPayablePaise,
+        lowestItemPricePaise: Math.min(...pricePool.map((o) => o.effectivePricePaise)),
+        lowestFinalPayablePaise: Math.min(...pricePool.map((o) => o.finalPayablePaise)),
         offers: comparison.offers,
       });
     }
   }
+
+  results.sort((a, b) => {
+    const aHasStock = a.offers.some((o) => o.stockQuantity > 0) ? 0 : 1;
+    const bHasStock = b.offers.some((o) => o.stockQuantity > 0) ? 0 : 1;
+    if (aHasStock !== bHasStock) return aHasStock - bHasStock;
+    return a.lowestFinalPayablePaise - b.lowestFinalPayablePaise;
+  });
 
   return results;
 }

@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="SUGAR">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFF8EE"/><stop offset="1" stop-color="#FFE3C2"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".35"/><stop offset=".5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <circle cx="90" cy="95" r="120" fill="#FFFFFF" opacity=".10"/>
+  <circle cx="530" cy="150" r="85" fill="#FFFFFF" opacity=".12"/>
+  <circle cx="500" cy="480" r="140" fill="#0B3D2E" opacity=".10"/>
+  <circle cx="120" cy="470" r="10" fill="#FF7A1A" opacity=".8"/>
+  <circle cx="470" cy="80" r="8" fill="#FFC24B"/>
+  <circle cx="80" cy="300" r="7" fill="#FFFFFF" opacity=".7"/>
+  <ellipse cx="300" cy="455" rx="165" ry="26" fill="#0B3D2E" opacity=".22"/>
+
+  <rect x="218" y="150" width="164" height="42" rx="14" fill="#0B3D2E"/>
+  <path d="M228 192 h144 l18 235 q2 30-28 30 H238 q-30 0-28-30z" fill="#FFFFFF" opacity=".92"/>
+  <path d="M222 285 h156 l10 142 q2 30-28 30 H240 q-30 0-28-30z" fill="#F3E9D7"/>
+  <g fill="#FFFFFF" stroke="#E4D5BC" stroke-width="3">
+    <rect x="252" y="330" width="52" height="52" rx="8" transform="rotate(-10 278 356)"/>
+    <rect x="305" y="322" width="52" height="52" rx="8" transform="rotate(12 331 348)"/>
+    <rect x="278" y="378" width="52" height="52" rx="8" transform="rotate(4 304 404)"/>
+  </g>
+  <circle cx="300" cy="248" r="30" fill="#FF7A1A"/>
+  <text x="300" y="260" text-anchor="middle" font-family="Arial" font-size="30" font-weight="800" fill="#FFFFFF">S</text>
+  <rect x="140" y="492" width="320" height="66" rx="33" fill="#0B3D2E"/>
+  <text x="300" y="522" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="27" font-weight="800" letter-spacing="3" fill="#FFF8EE">SUGAR</text>
+  <text x="300" y="546" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="600" letter-spacing="2" fill="#FFC24B">REFINED · 1 kg</text>
+</svg>

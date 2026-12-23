@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="DAIRY">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#EAF7F0"/><stop offset="1" stop-color="#BFE8D2"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".35"/><stop offset=".5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <circle cx="90" cy="95" r="120" fill="#FFFFFF" opacity=".10"/>
+  <circle cx="530" cy="150" r="85" fill="#FFFFFF" opacity=".12"/>
+  <circle cx="500" cy="480" r="140" fill="#0B3D2E" opacity=".10"/>
+  <circle cx="120" cy="470" r="10" fill="#FF7A1A" opacity=".8"/>
+  <circle cx="470" cy="80" r="8" fill="#FFC24B"/>
+  <circle cx="80" cy="300" r="7" fill="#FFFFFF" opacity=".7"/>
+  <ellipse cx="300" cy="455" rx="165" ry="26" fill="#0B3D2E" opacity=".22"/>
+
+  <path d="M215 175 h70 l12 48 v215 q0 26-26 26 h-42 q-26 0-26-26 V223z" fill="#FFFFFF"/>
+  <rect x="228" y="132" width="44" height="44" rx="9" fill="#FF7A1A"/>
+  <rect x="203" y="292" width="94" height="82" rx="12" fill="#12A06B"/>
+  <path d="M250 312 c15 20 23 31 23 42 a23 23 0 1 1 -46 0 c0-11 8-22 23-42z" fill="#FFFFFF"/>
+  <path d="M315 405 L470 300 q24 82-18 132 q-70 28-137-27z" fill="#FFC24B"/>
+  <g fill="#E5A83B"><circle cx="392" cy="378" r="22"/><circle cx="440" cy="348" r="14"/><circle cx="360" cy="412" r="12"/></g>
+  <rect x="140" y="492" width="320" height="66" rx="33" fill="#0B3D2E"/>
+  <text x="300" y="522" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="27" font-weight="800" letter-spacing="3" fill="#FFF8EE">DAIRY</text>
+  <text x="300" y="546" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="600" letter-spacing="2" fill="#FFC24B">MILK · PANEER · CURD</text>
+</svg>

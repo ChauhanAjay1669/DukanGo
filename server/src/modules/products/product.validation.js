@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { UNITS } from '@dukaango/shared-constants';
 import { PRODUCT_STATUS, PRODUCT_VERIFICATION_STATUS } from '../../models/Product.js';
+import { productImagesSchema } from '../../utils/productImage.js';
 
 export const createProductSchema = z.object({
   name: z.string().trim().min(2).max(160),
@@ -14,7 +15,7 @@ export const createProductSchema = z.object({
   barcode: z.string().trim().optional(),
   gtin: z.string().trim().optional(),
   description: z.string().trim().max(1000).default(''),
-  images: z.array(z.string().url()).default([]),
+  images: productImagesSchema.default([]),
   searchKeywords: z.array(z.string().trim()).default([]),
 });
 
@@ -25,7 +26,7 @@ export const updateProductSchema = z.object({
   packageSize: z.string().trim().min(1).max(40).optional(),
   unit: z.enum(UNITS).optional(),
   description: z.string().trim().max(1000).optional(),
-  images: z.array(z.string().url()).optional(),
+  images: productImagesSchema.optional(),
   searchKeywords: z.array(z.string().trim()).optional(),
   productStatus: z.enum(Object.values(PRODUCT_STATUS)).optional(),
   verificationStatus: z.enum(Object.values(PRODUCT_VERIFICATION_STATUS)).optional(),

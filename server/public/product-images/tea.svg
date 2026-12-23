@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="TEA">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E3F2E8"/><stop offset="1" stop-color="#B7DFC8"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity=".35"/><stop offset=".5" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <circle cx="90" cy="95" r="120" fill="#FFFFFF" opacity=".10"/>
+  <circle cx="530" cy="150" r="85" fill="#FFFFFF" opacity=".12"/>
+  <circle cx="500" cy="480" r="140" fill="#0B3D2E" opacity=".10"/>
+  <circle cx="120" cy="470" r="10" fill="#FF7A1A" opacity=".8"/>
+  <circle cx="470" cy="80" r="8" fill="#FFC24B"/>
+  <circle cx="80" cy="300" r="7" fill="#FFFFFF" opacity=".7"/>
+  <ellipse cx="300" cy="455" rx="165" ry="26" fill="#0B3D2E" opacity=".22"/>
+
+  <g stroke="#12A06B" stroke-width="10" stroke-linecap="round" fill="none" opacity=".75">
+    <path d="M245 205 q-18-34 0-62 q18-28 0-56"/><path d="M320 205 q-18-34 0-62 q18-28 0-56"/>
+  </g>
+  <path d="M175 250 h235 l-18 145 q-5 42-48 42 H240 q-43 0-48-42z" fill="#FFFFFF"/>
+  <path d="M175 250 h235 l-6 52 H181z" fill="#B96A32"/>
+  <path d="M410 282 q72 4 62 58 q-9 50-78 44" fill="none" stroke="#0B3D2E" stroke-width="24"/>
+  <ellipse cx="295" cy="460" rx="150" ry="20" fill="#0B3D2E"/>
+  <circle cx="292" cy="355" r="34" fill="#FF7A1A"/>
+  <path d="M292 330 q26 22 0 50 q-26-28 0-50z" fill="#FFFFFF"/>
+  <rect x="140" y="492" width="320" height="66" rx="33" fill="#0B3D2E"/>
+  <text x="300" y="522" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="27" font-weight="800" letter-spacing="3" fill="#FFF8EE">TEA</text>
+  <text x="300" y="546" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="16" font-weight="600" letter-spacing="2" fill="#FFC24B">STRONG · 250 g</text>
+</svg>
